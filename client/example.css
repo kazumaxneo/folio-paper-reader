@@ -1,0 +1,11 @@
+#skyFigure{margin:19px 0 10px}
+.stars{display:block;width:100%;height:auto;border-radius:6px}
+.skyTools,.sampleLead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--sub)}
+.skyTools b{font:600 17px var(--sans);color:var(--ink)}
+.skyTools .modes button{padding:6px 14px;font-size:12px}
+.skyTools .modes{gap:2px}
+.sampleLead svg{width:16px;height:16px}
+#modelButton{gap:8px}
+#activeModel{margin-left:auto}
+#selection button[onclick="begin(-2)"]{display:none}
+body[data-document="pdf"] #selection button[onclick="begin(-2)"]{display:inline-flex}

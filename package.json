@@ -1,0 +1,22 @@
+{
+  "name": "folio-paper-reader",
+  "version": "1.4.0",
+  "private": true,
+  "description": "A local PDF reader for English and Japanese with optional on-device language models.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "start": "node build.cjs && node server/service.cjs",
+    "check": "node --check server/service.cjs && node --check server/local-runner.cjs && node build.cjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@fontsource-variable/noto-sans-jp": "6.0.1",
+    "@fontsource-variable/noto-serif-jp": "6.0.1",
+    "@fontsource-variable/source-serif-4": "6.0.2",
+    "lucide-static": "1.96.0",
+    "pdfjs-dist": "5.4.624"
+  }
+}

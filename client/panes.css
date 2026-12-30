@@ -1,0 +1,65 @@
+/* The divider belongs to its panel and leaves no gutter when closed. */
+@media screen {
+ body.withPanes main{margin-left:var(--leftOffset);margin-right:var(--rightOffset);transition:none}
+ body.withPanes #libraryPane{transform:none;transition:none;z-index:8}
+ body.withPanes #libraryPane .mini{display:inline-flex;width:28px;height:28px;border-radius:6px}
+ body.withPanes #desk{animation:none;max-width:100%;box-shadow:none}
+ body.withPanes .headAI{padding-inline:14px;gap:6px}
+ body.withPanes #desk .headAI .square{width:29px;height:32px;flex:none}
+ body.withPanes #desk #modelLabel{min-width:0}
+ body.withPanes #desk #chat{min-height:0}
+ body.withPanes #desk .composer textarea{max-height:32vh}
+ body.withPanes #desk .disclaim{padding-inline:10px}
+ body.withPanes #focus{display:inline-flex}
+ body.static #toggleRight{display:none}
+ #toggleLeft[aria-expanded=true],#toggleRight[aria-expanded=true],#focus[aria-pressed=true]{color:var(--ac)}
+ .paneGrip{position:absolute;top:0;bottom:0;width:12px;cursor:col-resize;touch-action:none;user-select:none;z-index:10;outline:none}
+ #leftGrip{right:-6px}#rightGrip{left:-6px}
+ .paneGrip::after,.paneGrip::before{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--sub);border-radius:4px;transition:opacity .14s,background .14s}
+ .paneGrip::before{width:2px;height:100%;background:var(--ac);opacity:0}
+ .paneGrip::after{width:3px;height:32px;opacity:.42;box-shadow:0 0 0 2px var(--bar)}
+ .paneGrip:is(:focus-visible,:hover,:active)::before{opacity:.65}
+ .paneGrip:is(:focus-visible,:hover,:active)::after{background:var(--ac);height:43px;opacity:1}
+ .paneGrip span{display:none;position:absolute;top:50%;transform:translateY(-50%);color:var(--bg);background:var(--ink);border-radius:5px;padding:4px 7px;white-space:nowrap;font:550 11px var(--sans);font-variant-numeric:tabular-nums;pointer-events:none}
+ #leftGrip span{right:15px}#rightGrip span{left:15px}
+ .paneGrip:focus-visible span,body[data-resizing="left"] #leftGrip span,body[data-resizing="right"] #rightGrip span{display:block}
+ body[data-resizing],body[data-resizing] *{cursor:col-resize!important;user-select:none!important}
+ body[data-resizing]{overflow-anchor:none}
+ body.withPanes :is(#libraryPane,#desk){container-type:inline-size}
+ @container (max-width:229px){
+  #libraryPane .logo{font-size:27px;padding-inline:5px}
+  #libraryPane .nav{padding-inline:7px;gap:7px}
+  #libraryPane #activeModel{max-width:40%}
+  #libraryPane .foot{padding-inline:0}
+  #libraryPane .logo>svg{width:26px;height:26px}
+ }
+ @container (max-width:305px){
+  #desk .headAI{font-size:14px}
+  #desk #quote{margin:10px;padding:9px}
+  #desk #chat{padding-inline:12px}
+  #desk .composer{margin-inline:10px;padding:9px}
+  #desk .sources .keep{margin-left:0}
+ }
+ @container reader (max-width:795px){
+  body.withPanes header{padding-inline:7px;gap:4px}
+  body.withPanes header .modes svg{display:none}
+  body.withPanes header .modes button{padding-inline:7px}
+ }
+ @container reader (max-width:560px){
+  body.withPanes header .square{width:28px;height:31px}
+  body.withPanes header .modes button{padding-inline:5px}
+  body.withPanes header .group{gap:0}
+ }
+ @container reader (max-width:415px){
+  body.withPanes #focus,body.withPanes #toggleRight{display:none}
+ }
+ @media(max-width:900px){
+  body.withPanes.open .shade{display:block;position:fixed;inset:0;z-index:7;background:#10272350}
+  body.withPanes #libraryPane{box-shadow:12px 0 50px #0e243322}
+ }
+ @media(max-width:739px){
+  body.withPanes #desk{box-shadow:-12px 0 55px #0e243334}
+ }
+ @media(max-height:460px){#leftGrip{right:0}}
+ @media(pointer:coarse){.paneGrip{width:18px}}
+}

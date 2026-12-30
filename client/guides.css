@@ -1,0 +1,19 @@
+body.static #modelButton,.intro>.introArt,button.introArt{display:none}
+.intro .headtext{max-width:100%}
+.intro h1{max-width:29em;text-wrap:balance}
+.intro{padding-bottom:18px}
+#page{padding-top:24px}
+#modelLabel,#activeModel{font-size:11.5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:56%;color:var(--ac);font-weight:570}
+#modelLabel{padding:5px 0;max-width:82%}
+#modelLabel:hover{text-decoration:underline}#activeModel{margin-left:auto}
+
+.modelForm{display:flex;flex-direction:column;gap:14px;font:440 13px/1.7 var(--sans)}
+.modelForm label{display:grid;gap:6px;font-weight:600}
+.modelForm input,.modelForm select,.modelForm textarea{color:var(--ink);background:var(--bg);font:430 14px/1.65 var(--sans);border:1px solid var(--line);width:100%;border-radius:8px;outline-offset:1px;padding:10px 12px;min-width:0}
+.modelForm textarea{height:32vh;resize:vertical}
+.modelForm #scope{margin:0;font:450 13px/1.7 var(--sans);padding:12px;border-radius:8px;background:var(--bar)}
+.modelForm [hidden],#overview [hidden]{display:none!important}
+#modelProblem,#artMsg{font-size:12px;color:var(--ac);font-weight:600}
+.modelForm .row{flex-wrap:wrap;gap:10px}
+
+#selection button{padding:9px}

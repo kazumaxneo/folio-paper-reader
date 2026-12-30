@@ -1,0 +1,21 @@
+# Allow only public source and documentation.
+*
+!/.gitignore
+!/README.md
+!/package.json
+!/package-lock.json
+!/build.cjs
+!/client/
+!/client/*.css
+!/client/*.js
+!/client/*.html
+!/server/
+!/server/*.cjs
+!/docs/
+!/docs/reader.png
+.env*
+*.local.*
+*.pem
+*.key
+*.pdf
+*.gguf

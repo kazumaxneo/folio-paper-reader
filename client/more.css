@@ -1,0 +1,27 @@
+.branch{position:relative}.branch .toggle{position:absolute;right:4px;top:5px;width:26px;height:25px;color:var(--sub)}.toggle[aria-expanded=true]{transform:rotate(180deg)}.toggle svg{height:14px;width:14px}
+.subEn{color:var(--sub);font:500 16px/1.4 var(--roman);margin:0 0 4px 32px}
+button.inlineFig{display:inline;padding:0;font:inherit;color:var(--ac);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ac) 43%,transparent);white-space:nowrap;border-radius:2px}
+.inlineFig:hover{background:var(--soft)}
+.editSource,#editedText{display:block;padding:12px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:31vh;overflow:auto;background:var(--bar);font:16px/1.5 var(--roman)}
+#editedText{width:100%;height:27vh;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:14px/1.75 var(--sans);resize:vertical;margin:13px 0}
+.toolsRow{flex-wrap:wrap}.toolsRow>div{margin-left:auto}
+.paired .toolsRow{grid-column:1/-1}
+.bookend{font-size:12px;border-top:1px solid var(--line);padding:18px 0;color:var(--sub);line-height:1.9}
+dialog{padding:0;max-height:91vh;overscroll-behavior:contain;border-radius:15px}
+.dialogHead{padding:16px 22px;position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.dialogHead h3{font-size:17px}dialog .body{padding:18px 22px 24px}.gallery button{font-size:13px}
+dialog.wide{width:min(1080px,97vw)}.viewArea{max-height:65vh;overflow:auto;background:var(--bar);margin:14px 0;border-radius:6px;text-align:center}.viewArea canvas,.viewArea img{display:block;margin:0 auto;max-height:none;max-width:none;border-radius:0}
+.dialogrow{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}
+.dialogrow input{width:52px;font:14px Inter;text-align:center;border:1px solid var(--line);background:var(--bg);padding:6px 3px;border-radius:5px}
+.tiny,[data-status]{font-size:12px;color:var(--sub);line-height:1.7}.smallAction{padding:6px 9px;color:var(--ac);font-size:12px;font-weight:500}
+.hit.nav{display:block;margin:6px 0;overflow-wrap:anywhere;line-height:1.7}.hit small{font-size:12px;color:var(--ac);display:block}
+.jumped{animation:located 1.8s ease-out}@keyframes located{from{background:var(--soft)}to{background:none}}
+.savedNote{margin:12px 0}.reply{font-size:14px}.englishTitle{font:17px/1.45 var(--roman);margin:6px 0 14px;color:var(--sub)}.captext{white-space:pre-line}.tx{white-space:pre-line}
+#page .g3 td:nth-child(4){white-space:normal;min-width:9em}.g3 td:nth-child(4){border-left:1px solid var(--line)}
+#page .figImage img{height:auto;max-height:480px}.art img{aspect-ratio:3/1}
+@media(min-width:1050px) and (max-width:1350px){.talk.open aside{transform:none}}
+@media(max-width:1049px){#desk{box-shadow:-12px 0 55px #0e243334}}
+@media(max-width:740px){.dialogHead{padding:10px 14px}dialog .body{padding:14px}.dialogHead h3{font-size:15px}}
+body.static #aiOpen,body.static #selection,body.static [onclick="allNotes()"],body.static [onclick="lib()"]{display:none!important}
+@media print{.unit,.detailList{display:block}#page .unit.paired{display:grid}.unit:before{display:none}.unit[data-mark]{padding-left:0!important}.bookend button{display:none}}
+@media print{.toolsRow,#job{display:none!important}.inlineFig{text-decoration:none!important}#page .figImage img{max-height:105mm}.intro{break-inside:avoid}#page{padding:0!important}.figImage{break-inside:avoid;break-after:avoid}.captionPair{break-inside:avoid}}

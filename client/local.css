@@ -1,0 +1,49 @@
+/* Model settings share the reader's paper, ink and accent colors. */
+.answerModel{font:600 12px/1.5 var(--sans);color:var(--sub);margin-bottom:6px;overflow-wrap:anywhere}
+.compareReply{border-top:1px solid var(--line);padding-top:12px;margin:4px 0 10px;width:100%;line-height:1.5}
+.compareReply>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.compareReply button{font:550 11.5px/1.5 var(--sans);padding:5px 9px;border:1px solid var(--line);border-radius:7px;color:var(--ac)}
+.compareReply button:hover{background:var(--soft);border-color:var(--ac)}
+#modelButton.nav{gap:9px;white-space:nowrap}
+#modelButton #activeModel{max-width:58%;min-width:0}
+.modelSettings #modelPick{font-weight:560;cursor:pointer;min-height:45px;padding-inline:12px}
+.modelSettings #modelPick optgroup{font:600 12px var(--sans);color:var(--sub)}
+.modelSettings #modelPick option{font:480 14px var(--sans);color:var(--ink)}
+.modelSettings #scope{display:grid;gap:7px;padding:15px 16px;color:var(--ink);border:1px solid var(--line);border-radius:10px}
+.modelSettings #scope b,.deviceLine,.translationBy,.translationBy button,.jobModel,.versionHead{display:flex;align-items:center;gap:7px;min-width:0}
+.modelSettings #scope b{flex-wrap:wrap;color:var(--ac);font-weight:650}
+.modelSettings #scope b span{margin-left:auto;font:580 12px/1.55 var(--sans)}
+.modelSettings #scope svg{width:17px;height:17px;flex:none}
+.modelSettings #scope .deviceLine{border-top:1px solid var(--line);margin-top:4px;padding-top:11px;flex-wrap:wrap;gap:4px 7px;font-size:12px;color:var(--sub)}
+.deviceLine strong{font-weight:600;overflow-wrap:anywhere}
+.modelCaution{font-weight:530}
+#modelProblem:empty{display:none}
+#modelProblem{color:var(--ink);border-left:3px solid #ba884b;padding-left:10px}
+#applyModel{min-width:104px;justify-content:center;margin-left:auto}
+.jobModel:hover,.translationBy button:hover{text-decoration:underline;text-underline-offset:3px}
+.jobModel,.translationBy button{font:520 12px/1.6 var(--sans);color:var(--ac);gap:4px;padding:4px 0;overflow-wrap:anywhere}
+.jobModel{margin-right:auto;padding:6px 4px}
+.jobModel svg,.translationBy svg{width:14px;height:14px;flex:none}
+.toolsRow{row-gap:2px;margin-top:2px}
+.toolsRow [data-status]:empty{display:none}
+.translationBy{gap:11px;flex-wrap:wrap;font:510 11.5px/1.65 var(--sans);color:var(--sub);overflow-wrap:anywhere}
+.versionPanel{display:grid;gap:16px}
+.versionPanel details summary{cursor:pointer;color:var(--ac);font-weight:560}
+.versionPanel details .editSource{margin-top:8px;max-height:22vh}
+.versionPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.versionPair>div{display:flex;flex-direction:column;gap:7px;min-width:0}
+.versionHead{font:480 12px/1.6 var(--sans);min-height:36px;color:var(--sub)}
+.versionHead b{flex:none;font:620 13px/1.6 var(--sans);color:var(--ink)}
+.versionHead span{overflow-wrap:anywhere}
+.versionHead select{flex:1;min-width:0;padding:7px 8px;background:var(--bg);color:var(--ink);border-radius:7px;border:1px solid var(--line);font:520 12px/1.6 var(--sans);cursor:pointer}
+.versionText{background:color-mix(in srgb,var(--bar) 80%,var(--bg));white-space:pre-wrap;padding:14px 16px;font:430 var(--size)/var(--lh) var(--body);overflow-wrap:anywhere;border-radius:9px;flex:1}
+.versionPanel #versionStatus{font-size:12px;overflow-wrap:anywhere}
+.versionPanel .row{padding-top:12px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line)}
+@media(max-width:740px){
+  .versionPair{grid-template-columns:minmax(0,1fr)}
+  .versionHead{flex-wrap:wrap}
+  .versionHead select{min-width:140px}
+  .versionPanel .row{position:static}
+  .modelSettings #scope{padding:12px}
+  .modelSettings #scope b span{margin-left:0}
+}
