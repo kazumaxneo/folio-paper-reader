@@ -1,0 +1,143 @@
+/* Reading queue and teacher pane */
+#teacher,.bTabs,#bArea,.batchMail,.batchPreview{--hair:color-mix(in srgb,var(--ac) 19%,var(--line));--warn:color-mix(in srgb,#e77943 67%,var(--ink));--glaze:color-mix(in srgb,var(--ac) 5%,var(--bg));font-family:var(--sans)}
+#teacher{padding:12px 16px 0;max-height:48dvh;overflow:auto;flex:0 1 auto}
+#desk .headAI{height:55px}
+#desk.tutor #quote{margin:8px 16px;max-height:min(13dvh,110px);padding:8px 10px;font-size:12px;line-height:1.57}
+#desk.tutor .composer textarea{height:55px}
+#desk.tutor #chat{min-height:84px}
+#desk.tutor .historyBar{margin-top:8px}
+#desk.tutor .historyBar:has(button:disabled):has(span:empty){display:none}
+#desk.tutor .composer{margin-top:5px}
+.tTabs,.bTabs{display:flex;gap:3px;padding:4px;border-radius:12px;background:var(--bar);border:1px solid var(--line)}
+.tTabs{background:var(--bg)}
+.tTabs button,.bTabs button{flex:1;gap:7px;color:var(--sub);font:540 13px/1.4 var(--sans);padding:8px 4px;border-radius:8px;min-height:35px}
+.tTabs button[aria-pressed=true],.bTabs button[aria-pressed=true]{background:var(--bg);color:var(--ac);box-shadow:0 2px 7px #002a3614,0 0 0 1px var(--hair);font-weight:680}
+.tTabs button[aria-pressed=true]{background:var(--soft);box-shadow:none}
+#teacher:not(.isOn) .tSettings{display:none}
+.tSelect,.tIdeas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tSelect{margin:12px 0 8px}
+#teacher select,#bOptions select,#bToken,.batchMail select,.batchMail input{width:100%;min-width:0;color:var(--ink);border:1px solid var(--line);background:var(--bg);font:13px/1.6 var(--sans);padding:7px 8px;border-radius:8px}
+#tDetails summary,.batchMail summary{color:var(--ac);font:570 13px/1.6 var(--sans);cursor:pointer;padding:6px 0}
+.tIdeas{margin:5px 0}
+.tIdeas button{border:1px solid var(--hair);background:var(--bg);color:var(--ink);justify-content:start;gap:7px;text-align:left;padding:9px 8px;font:500 12.5px/1.5 var(--sans)}
+#teacher svg,.bTabs svg,#bArea button svg,.batchMail svg,.batchPreview button svg{width:16px;height:16px;flex:none}
+.tIdeas svg{color:var(--ac)}
+.tIdeas button:hover,.bActs button:hover,#bArea .secondary:hover{background:var(--soft);color:var(--ac)}
+#teacher :disabled,#bArea :disabled{opacity:.6;cursor:default}
+@container(max-width:345px){.tIdeas button{font-size:11.5px;padding:7px 5px;gap:4px}.tIdeas button svg{display:none}#teacher{padding-inline:10px}#teacher select{font-size:12px;padding-inline:4px}.tTabs button{font-size:12px}}
+@media(max-height:690px){#teacher{max-height:38dvh}#desk.tutor .composer{padding:7px}#desk.tutor .composer textarea{height:42px}#desk .headAI{height:44px}}
+#modal:has(#batchTab[aria-pressed=true]){width:min(856px,95vw);padding:23px 28px 20px;max-height:94dvh}
+#modal:has(.bTabs) .dialogHead h3{letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+#modal:has(.bTabs) .dialogHead h3:before{content:"";width:24px;height:24px;background:var(--ac);clip-path:polygon(0 12%,40% 23%,40% 99%,0 87%,0 12%,51% 20%,100% 0,100% 25%,51% 44%,51% 50%,100% 31%,100% 54%,51% 73%,51% 79%,100% 60%,100% 82%,51% 99%,51% 20%)}
+.bTabs{margin:0 0 17px}
+.bTabs small{border:1px solid var(--hair);font:550 11px/1.65 var(--sans);background:var(--soft);color:var(--ac);border-radius:6px;padding:0 6px;font-variant-numeric:tabular-nums}
+#bArea{font-size:13px}
+#bArea button,.batchMail button,.batchPreview button{gap:7px;font-family:var(--sans);white-space:nowrap;cursor:pointer}
+#bArea :is(.primary,.secondary),.batchMail :is(.primary,.secondary),.batchPreview .secondary{padding:9px 13px;min-height:36px;font:550 13px/1.4 var(--sans);display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+#bArea .primary,.batchMail .primary{background:var(--ac);color:var(--bg);border:1px solid transparent}
+#bArea .primary:hover{filter:brightness(1.08)}
+#bArea .secondary,.batchMail .secondary,.batchPreview .secondary{border:1px solid var(--hair);background:var(--bg);color:var(--ac)}
+#bDrop{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--glaze);border:1px dashed color-mix(in srgb,var(--ac) 48%,var(--line));border-radius:16px;padding:26px 16px;transition:background .18s}
+#bDrop.hover{background:var(--soft);outline:2px solid var(--ac)}
+.bDropTitle{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:610}
+.bDropTitle svg{color:var(--ac);width:25px;height:25px}
+#bDrop>span{color:var(--sub);font-size:12px}
+#bDrop>div:last-child,.bBottom>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:11px}
+#bDrop.small{flex-direction:row;flex-wrap:wrap;padding:9px 14px;gap:8px;justify-content:space-between}
+#bDrop.small>span{display:none}
+#bDrop.small .bDropTitle{font-size:13px}
+#bDrop.small svg{width:16px;height:16px}
+#bDrop.small>div:last-child{margin:0}
+#bDrop.small>div:last-child button{font-size:12px;padding:7px 11px;min-height:30px}
+#bArea #bHow{font-size:13px;margin:14px 0}
+#bOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin-top:15px}
+#bOptions .bExtras{display:flex;flex-wrap:wrap;gap:6px 20px;grid-column:1/-1}
+#bOptions .bExtras label{display:flex;align-items:center;gap:7px;color:var(--ink);font-weight:500;cursor:pointer;min-height:26px}
+#bOptions .bExtras input{accent-color:var(--ac);width:15px;height:15px;margin:0}
+#bOptions label,.batchMail label{font:560 12px/1.4 var(--sans);color:var(--sub);display:grid;gap:6px;min-width:0}
+#bToken{grid-column:1/-1}
+#bGuide,#bArea small,.batchMail small{font-size:12px;line-height:1.65;color:var(--sub)}
+#bGuide{margin:9px 0}
+.bRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bRow>*:first-child{margin-right:auto}
+#bSection .bRow{margin:16px 0 9px}
+#bSection .bRow>b{font-weight:620;font-size:15px;display:flex;align-items:center;gap:9px}
+#bCount{font:640 17px/1.45 var(--sans);font-variant-numeric:tabular-nums;color:var(--ac)}
+#bArea #bReset{font-size:12px;padding:8px;background:transparent;border-color:transparent;color:var(--sub)}
+#bStop{padding:9px 14px;background:color-mix(in srgb,var(--warn) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--warn) 55%,var(--line));color:var(--warn);font:600 13px/1.5 var(--sans)}
+#bHeadline.live:before{content:"";width:8px;height:8px;background:var(--ac);box-shadow:0 0 0 4px var(--soft);border-radius:50%;animation:queuePulse 2s ease infinite}
+#bMeter{height:10px;display:flex;gap:4px;margin-bottom:14px}
+#bMeter i,.bMini{flex:1;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+#bMeter i[data-state=done]{background:var(--ac)}
+#bMeter i[data-state=active]{background:color-mix(in srgb,var(--ac) 38%,var(--line))}
+#bMeter i[data-state=error]{background:var(--warn)}
+#bList{max-height:clamp(147px,calc(94dvh - 528px),550px);overflow:auto;overscroll-behavior:contain;position:relative;scrollbar-width:thin;scrollbar-color:var(--hair) transparent;border-block:1px solid var(--line)}
+#bArea:has(#bStop:not([hidden])) #bList{max-height:calc(94dvh - 365px)}
+.bJob{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:11px;border-bottom:1px solid var(--line);padding:11px 9px}
+.bJob:last-child{border:none}
+.bJob[data-state=active]{background:var(--glaze)}
+.bNo{font:550 13px/28px var(--sans);color:var(--sub);font-variant-numeric:tabular-nums;text-align:center;background:var(--bar);border-radius:8px;align-self:start}
+.bJob[data-state=done] .bNo,.bJob[data-state=active] .bNo{color:var(--ac);background:var(--soft)}
+.bTitle,.bActs{display:flex;align-items:center;gap:8px}
+.bTitle b{font:570 13px/1.6 var(--sans);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bTitle span{font:650 13px/1.5 var(--sans);color:var(--ac);margin-left:auto;font-variant-numeric:tabular-nums}
+.bMini{height:5px;margin:6px 0}
+.bMini i{background:linear-gradient(95deg,color-mix(in srgb,var(--ac) 74%,var(--ink)),var(--ac));border-radius:4px;height:100%;display:block;transition:width .35s ease;position:relative;overflow:hidden}
+.bJob[data-state=active] .bMini i:after,#bMeter i[data-state=active]:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 22%,#ffffff8a 50%,transparent 78%);animation:queueFlow 1.9s ease-in-out infinite}
+.bInfo,.bWarn,#bMessage{font-size:12px;line-height:1.65;color:var(--sub);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.bWarn:not(:empty){color:var(--warn);padding-top:3px}
+.bActs{gap:3px;flex-wrap:wrap;justify-content:end}
+.bActs button{font-size:12px;color:var(--ac);padding:7px}
+.bBottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px;justify-content:space-between}
+#bArea #bWhere{min-width:0;overflow-wrap:anywhere;flex:1 1 240px}
+.bBottom>div{margin:0;justify-content:start}
+#bMessage:not(:empty){padding:9px 12px;background:var(--soft);border-radius:8px;margin-top:10px;color:var(--ink)}
+.bTip{display:flex;gap:7px;margin-top:11px;border-top:1px solid var(--line);padding-top:10px}
+.bTip svg{width:15px;height:15px;flex:none;margin-top:2px}
+.batchPreview{width:min(975px,97vw);padding:10px 16px}
+.batchPreview iframe{display:block;width:100%;height:76dvh;margin-top:7px;border:none;border-radius:10px}
+.batchMail .bFiles{white-space:pre-line;font:12px/1.8 var(--sans);overflow-wrap:anywhere;max-height:160px;overflow:auto;color:var(--sub)}
+.batchMail .modelForm{display:grid;gap:14px}
+.batchMail label{margin:10px 0}
+body.welcome>#grantDialog[open]{display:block!important}
+@keyframes queuePulse{50%{opacity:.48}}
+@keyframes queueFlow{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#bArea *,#bArea :after,#bArea :before{animation:none!important;transition:none!important}}
+@media(max-width:620px){
+ #modal:has(#batchTab[aria-pressed=true]){padding:16px 13px}
+ #bOptions{gap:7px}
+ #bOptions select{font-size:12px;padding:6px 4px}
+ #bDrop.small{justify-content:center}
+ #bDrop.small .bDropTitle{display:none}
+ .bRow{gap:6px}
+ #bSection .bRow>b{font-size:13px}
+ #bCount{font-size:15px}
+ #bSection #bReset{font-size:11px;padding:4px}
+ #bSection #bStart{padding:8px}
+ #bList{max-height:35dvh}
+ #bArea:has(#bStop:not([hidden])) #bList{max-height:49dvh}
+ .bJob{grid-template-columns:25px minmax(0,1fr);gap:4px 9px;padding:9px 2px}
+ .bActs{grid-column:2;justify-content:start}.bActs:empty{display:none}
+ #bDrop:not(.small)>div:last-child{flex-direction:column;width:100%}
+ .bTabs button{font-size:12px;gap:4px}
+ #bArea .bBottom button{font-size:12px;padding:7px 9px}
+}
+
+@media(min-width:760px){
+ #bArea:has(#bStop:not([hidden])) .dense .bJob{grid-template-columns:28px minmax(0,1fr) 104px;padding:6px 7px;gap:10px}
+ #bArea:has(#bStop:not([hidden])) .dense .bCore{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:2px}
+ #bArea:has(#bStop:not([hidden])) .dense .bTitle{display:contents}
+ #bArea:has(#bStop:not([hidden])) .dense .bTitle b{grid-row:1;grid-column:1}
+ #bArea:has(#bStop:not([hidden])) .dense .bTitle span{grid-row:2;grid-column:2;font-size:12px;line-height:1.2}
+ #bArea:has(#bStop:not([hidden])) .dense .bMini{grid-row:2;grid-column:1;margin:2px 0}
+ #bArea:has(#bStop:not([hidden])) .dense .bInfo{grid-row:1;grid-column:2;font-size:11.5px;text-align:right;line-height:1.6}
+ #bArea:has(#bStop:not([hidden])) .dense .bWarn{grid-column:1/-1}
+ #bArea:has(#bStop:not([hidden])) .dense .bWarn:empty{display:none}
+ #bArea:has(#bStop:not([hidden])) .dense .bJob[data-state=active] .bTitle b{color:var(--ac)}
+ #bArea:has(#bStop:not([hidden])) .dense .bMini{grid-column:1/-1;margin-right:44px}
+ .dense .bJob{padding-block:8px}
+}
+.bJob[data-state=error] .bNo,.bJob[data-state=error] .bInfo{color:var(--warn)}
+#desk.tutor #chat:empty:before{content:"論文全体の解説には、本文から関連する箇所を抜粋します。気になる一文は選択して右クリックすると、その場で解説を読めます。";display:block;color:var(--sub);font-size:13px;line-height:1.8;margin:16px 0}
+#desk.tutor:has(#chat:empty) .historyBar{display:none}
+#desk.tutor .reply .cite{margin-inline:3px}

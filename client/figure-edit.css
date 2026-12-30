@@ -1,0 +1,39 @@
+#modal:has(.figEdit){width:min(1240px,97vw);max-height:94dvh}
+.figEdit{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:22px;font:14px/1.6 var(--sans);text-align:left}
+.figEdit [hidden],.pinText[hidden]{display:none!important}
+.editMain,.editSide{min-width:0}
+.editMain,.editSide,#editAI,.editTools,.editFooter,.editCommit,.editTools button,.editFooter button,.editSide button{display:flex;gap:10px}
+.editMain,.editSide,#editAI{flex-direction:column}
+.editSide{border-left:1px solid var(--line);padding-left:20px;gap:14px}
+.editSide b,.editSide label{font-weight:600}
+.editSide textarea,.editSide input,.editSide select{border:1px solid var(--line);padding:10px;color:var(--ink);border-radius:10px;font:14px/1.65 var(--sans);width:100%;box-sizing:border-box;background:var(--bg);resize:vertical;min-width:0}
+.editSide textarea:focus,.editSide select:focus{outline:2px solid var(--ac);outline-offset:1px}
+.editTools,.editFooter,.editCommit{align-items:center;flex-wrap:wrap}
+.editTools{gap:4px}
+.editTools button,.editFooter button,.figEdit .editSide button{align-items:center;justify-content:center;gap:6px;font:540 13px var(--sans);border-radius:9px;min-height:36px}
+.editTools button,.editFooter button{padding:7px 10px;color:var(--sub)}
+.editTools button[aria-pressed=true],.editTools button:hover,.editFooter button:hover,.editLink{background:var(--soft);color:var(--ac)}
+#eraseBox{margin-left:auto}
+.figEdit button:disabled{opacity:.52;cursor:default}
+.figEdit svg{width:16px;height:16px}
+.editStage{flex:1;min-height:230px;display:grid;place-items:center;padding:14px;background:var(--bar);border-radius:12px;border:1px solid var(--line);overflow:hidden}
+#editBoard,.pinCanvas{position:relative;line-height:0}
+#editBoard{width:fit-content;max-width:100%;touch-action:none;user-select:none;overflow:hidden;box-shadow:0 1px 12px #20352a1a;border-radius:4px}
+#editImg{display:block;width:auto;max-width:100%;height:auto;max-height:60dvh;pointer-events:none}
+#editRegion{position:absolute;outline:2px solid #10c3ae;background:#26d4ac14;box-shadow:0 0 0 4000px #081c2666,inset 0 0 0 1px white;pointer-events:none}
+.editFooter{justify-content:space-between;color:var(--sub);font-size:12px;min-height:35px}
+.editCommit{margin-top:auto;justify-content:flex-end}
+#editSave{flex:1}
+#editState{color:var(--ac)}
+#pinList{overflow:auto;max-height:40vh}
+#pinList>div{display:flex;gap:6px;align-items:center;padding:6px 2px}
+#pinList button{font-size:19px;width:24px;flex:none}
+.pinCanvas .artZoom img{max-height:none;aspect-ratio:auto;display:block}
+.pinCanvas>img{display:block}
+.pinCanvas .figurePin,#editMarkers .figurePin{position:absolute;transform:translate(-50%,-50%);line-height:1;display:grid;place-items:center;padding:0;background:#006d66;color:#fff;border:2px solid white;width:28px;height:28px;border-radius:50%;font:600 13px var(--sans);box-shadow:0 1px 6px #0005;cursor:pointer}
+.pinCanvas .figurePin[aria-pressed=true],#editMarkers .figurePin[aria-pressed=true],.pinCanvas .figurePin:hover{background:#9c4d1f;outline:4px solid #ffc66880}
+.pinText{padding:12px 14px;font:14px/1.7 var(--sans);background:var(--soft);border-radius:8px;color:var(--ink);margin-top:8px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.painting .editLink{margin:6px 0 0 auto}
+#modal .editLink{padding:8px 12px}
+@media(max-width:860px){.figEdit{grid-template-columns:1fr;gap:10px}.editSide{padding:14px 0 0;border-left:0;border-top:1px solid var(--line)}.editTools button{padding:6px}.editStage{padding:5px;min-height:100px}#editImg{max-height:48dvh}#editRequest{height:90px}.editFooter{min-height:18px}}
+@media print{.editLink,.figurePin,.pinText{display:none!important}}

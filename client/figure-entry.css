@@ -1,0 +1,21 @@
+/* Integrated viewer. Keep the paper usable behind the native dialog. */
+#figureReader{
+ position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;
+ margin:0;padding:0;border:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
+ background:var(--bg);box-shadow:none;animation:none;transform:none;scroll-behavior:auto
+}
+#figureReader::backdrop{background:#0a1319dd}
+html:has(#figureReader[open]){overflow:hidden}
+.figureHit{display:flex;align-items:center;gap:10px}
+.figureHit .nav{flex:1;min-width:0;overflow-wrap:anywhere}
+button.figureEntry,#page .originalLabel button.figureEntry,#atlas .originalLabel button.figureEntry{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;
+ background:color-mix(in srgb,var(--ac) 9%,transparent);border:1px solid color-mix(in srgb,var(--ac) 19%,transparent);
+ border-radius:24px;color:var(--ac);font:600 12px/1.25 var(--sans);padding:7px 12px;min-height:32px;
+ transition:background .22s,color .22s;margin-inline-end:6px;white-space:nowrap
+}
+button.figureEntry:is(:hover,:focus-visible),#page .originalLabel button.figureEntry:is(:hover,:focus-visible),#atlas .originalLabel button.figureEntry:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ac) 19%,transparent)}
+.figureEntry svg{width:16px;height:16px}
+#page figure>.figureEntry{display:flex;margin:0 0 10px auto}
+@media(max-width:600px){.figureHit{gap:4px}.figureHit .hit{padding-inline:2px}.figureHit .figureEntry{margin:0;padding-inline:9px}}
+@media print{.figureEntry,#figureReader{display:none!important}}

@@ -1,0 +1,10 @@
+#page .unit.figureText{border-inline-start:3px solid color-mix(in srgb,var(--ac) 48%,var(--line));background:color-mix(in srgb,var(--ac) 4%,var(--bg));padding:.35em 1.1em;margin-bottom:0}
+#page .figureText .formatted{font-size:.95em}
+#page .unit.figureStart{margin-top:1.65em;padding-top:.9em;border-start-end-radius:10px}
+#page .unit.figureStart::before{content:"図注";display:block;position:static;grid-column:1/-1;letter-spacing:.12em;color:var(--ac);font-size:.8em;font-weight:700;margin-bottom:.45em}
+#page .unit.figureEnd{padding-bottom:.95em;margin-bottom:1.6em;border-end-end-radius:10px}
+#page .langIssue,.retryMissing{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem 1rem;grid-column:1/-1;color:var(--sub);font-size:14px;margin:.35rem 0}
+#page .langIssue button,.retryMissing button{font-size:inherit;color:var(--ac);font-weight:600}
+#page .langIssue button:hover,.retryMissing button:hover{text-decoration:underline}
+@media print{.langIssue,.retryMissing{display:none!important}}
+#page .simpleOrder{color:var(--sub);font-size:.8em;letter-spacing:.04em}

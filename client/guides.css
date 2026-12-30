@@ -6,7 +6,7 @@ body.static #modelButton,.intro>.introArt,button.introArt{display:none}
 #modelLabel,#activeModel{font-size:11.5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:56%;color:var(--ac);font-weight:570}
 #modelLabel{padding:5px 0;max-width:82%}
 #modelLabel:hover{text-decoration:underline}#activeModel{margin-left:auto}
-
+#aiOpen.cloud{background:#895f29;color:#fff}
 .modelForm{display:flex;flex-direction:column;gap:14px;font:440 13px/1.7 var(--sans)}
 .modelForm label{display:grid;gap:6px;font-weight:600}
 .modelForm input,.modelForm select,.modelForm textarea{color:var(--ink);background:var(--bg);font:430 14px/1.65 var(--sans);border:1px solid var(--line);width:100%;border-radius:8px;outline-offset:1px;padding:10px 12px;min-width:0}
@@ -15,5 +15,53 @@ body.static #modelButton,.intro>.introArt,button.introArt{display:none}
 .modelForm [hidden],#overview [hidden]{display:none!important}
 #modelProblem,#artMsg{font-size:12px;color:var(--ac);font-weight:600}
 .modelForm .row{flex-wrap:wrap;gap:10px}
-
+#overview{margin:14px 0 24px}
+.guideTop,.guideActions,.guideTop b,.paintBtn,.collapseArt,.guideTop .smallAction,.artZoom span,.coverLinks,.coverLinks button,.focusTabs,.focusTabs button,.toEvidence{display:flex;align-items:center;gap:6px}
+.guideTop,.guideActions,.coverLinks,.focusTabs{flex-wrap:wrap}
+.guideTop{justify-content:space-between;gap:8px;margin:0 0 10px}
+.guideTop b{color:var(--ac);font-size:12.5px;font-weight:620}
+.guideTop svg,.artZoom svg,.paintBtn svg,.coverLinks svg,.toEvidence svg{width:15px;height:15px;flex:none}
+.guideActions{gap:6px}
+.paintBtn,.guideTop .smallAction,.collapseArt{color:var(--sub);font:510 12px var(--sans);padding:5px 7px;border-radius:6px}
+.paintBtn:hover,.guideTop .smallAction:hover,.collapseArt:hover,.coverLinks button:hover{background:var(--soft);color:var(--ac)}
+.collapseArt svg{transform:rotate(180deg)}
+#overview:has(.coverBody[hidden]) .collapseArt svg{transform:none}
+.artZoom{width:100%;padding:0;display:block;position:relative}
+.artZoom img{display:block;width:100%;border:1px solid var(--line);border-radius:10px;max-height:510px;object-fit:contain;background:#fbfaf4}
+.artZoom span{position:absolute;top:11px;right:11px;padding:7px;color:#305249;background:#fffffff0;border:1px solid #e0e0d3;border-radius:8px}
+.artModal img{width:100%}
+.galTabs{display:flex;width:fit-content;margin:0 auto 16px}
+.miniPlot{background:#f6f5ed;padding:5px;margin:0 0 8px;border-radius:7px;width:100%}
+.miniPlot svg{display:block;width:100%;height:auto;pointer-events:none}
+.unit .painting{grid-column:1/-1;margin:12px auto;width:min(100%,680px)}
+.unit .painting:before,.guide .painting:not(:empty):before,.capGuide .painting:not(:empty):before,.tableExtra .painting:not(:empty):before{content:"GPT Image　·　AI補足図";display:block;color:var(--sub);font:500 12px/2 var(--sans)}
 #selection button{padding:9px}
+.coverText,.sampleNote{font:450 13px/1.75 var(--body);color:var(--ink);margin-top:9px}
+.coverText span{font:420 11px var(--sans);color:var(--sub);white-space:nowrap}
+.coverLinks{gap:8px 16px;margin:7px -5px 0}
+.coverLinks button,.toEvidence{color:var(--ac);font:550 12px/1.5 var(--sans);padding:4px 5px}
+.coverLinks svg,.toEvidence svg{width:13px;height:13px}
+.guide,.capGuide{margin:22px 0 30px;padding:16px 19px;background:color-mix(in srgb,var(--bar) 82%,var(--bg));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure:has(+.guide){margin-bottom:14px}
+.guide{margin-top:14px}
+.guide .guideTop{margin-bottom:5px}
+.guideTitle{font:640 18px/1.5 var(--ser);margin:0 0 12px}
+.svgbay{overflow-x:auto;overflow-y:hidden;background:#f6f5ed;border-radius:8px;padding:6px;scrollbar-width:thin}
+.svgbay svg{display:block;width:100%;min-width:590px;height:auto;max-width:850px;margin:auto;text-rendering:geometricPrecision}
+.svgbay svg g[data-focus]{cursor:pointer;transition:opacity .22s}
+.svgbay svg g[data-focus].softened{opacity:.52}
+.svgbay svg g[data-focus]:is(:hover,:focus){opacity:1}
+.focusTabs{gap:7px;margin:13px 0 10px}
+.focusTabs button{background:var(--bg);font:500 12px/1.5 var(--sans);border:1px solid var(--line);border-radius:20px;padding:5px 11px 5px 6px}
+.focusTabs button span{font:620 11px/19px Inter;background:var(--bar);border-radius:50%;width:19px;text-align:center}
+.focusTabs [aria-pressed=true],.focusTabs button:hover{background:var(--soft);border-color:var(--ac);color:var(--ac)}
+.focusTabs [aria-pressed=true] span{background:var(--ac);color:var(--bg)}
+.explain{font:430 14px/1.8 var(--body);min-height:3.6em}
+.toEvidence{display:inline-flex;padding:0 3px}
+.guide .painting:not(:empty),.capGuide .painting:not(:empty){margin-top:15px}
+.tableExtra{display:flex;flex-direction:column;align-items:flex-end;margin:-18px 0 19px}
+body[data-d="2"] .svgbay,body[data-d="2"] .artZoom img{filter:brightness(.85)}
+@container reader (max-width:710px){
+ .guide,.capGuide{padding:13px 11px}.guideTop{gap:3px}.guideActions{gap:1px}.guideTop .smallAction,.paintBtn{padding:5px}.coverLinks{gap:3px}.guideTitle{font-size:16px}
+}
+@media print{.guide,.capGuide,.tableExtra,#overview{display:none}}

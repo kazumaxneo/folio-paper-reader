@@ -1,24 +1,19 @@
 'use strict'
-
-// Serve one local model at a time. The browser supplies a short ID, never a
-// path, command line, port number or network destination.
-const fs = require('node:fs')
-const path = require('node:path')
-const net = require('node:net')
-const http = require('node:http')
-const { spawn } = require('node:child_process')
-const { randomBytes } = require('node:crypto')
-const { setTimeout: delay } = require('node:timers/promises')
-
-const host = '127.0.0.1'
-const engine = path.resolve(__dirname, '../engine')
-const models = Object.freeze({ local: 'qwen.gguf', sci: 'sci.gguf', bio: 'bio.gguf' })
-const executable = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'
-let current = null
-let closing = Promise.resolve()
-
+// This module owns one llama-server process. It has no network destination
+// beyond loopback and accepts model IDs, never filesystem paths, from clients.
+const fs=require('node:fs')
+const path=require('node:path')
+const net=require('node:net')
+const {spawn}=require('node:child_process')
+const {randomBytes}=require('node:crypto')
+const cwd=path.resolve(__dirname,'../engine')
+const accel=path.join(cwd,'cuda')
+const host='127.0.0.1'
+const win=process.platform==='win32'
+const {manager,detect}=require('./model-store.cjs')
+const executable=win?'llama-server.exe':'llama-server'
 function findExecutable() {
-  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+  for (const dir of [cwd,...(process.env.PATH || '').split(path.delimiter),...(win?[accel]:[])]) {
     if (!path.isAbsolute(dir)) continue
     const file = path.join(dir, executable)
     try {
@@ -28,126 +23,119 @@ function findExecutable() {
   }
 }
 
-function installed(id) {
-  if (typeof id !== 'string' || !Object.hasOwn(models, id)) return false
-  try {
-    const stat = fs.statSync(path.join(engine, models[id]))
-    return stat.isFile() && stat.size > 0
-  } catch { return false }
+const store=manager(cwd,findExecutable)
+const files=store.files
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+let live=null,closing=Promise.resolve(),closed=false
+function available(id){return !!findExecutable()&&store.ready(id)}
+async function hardware(){
+  if(!win)return null
+  const command=fs.existsSync(path.join(accel,executable))?path.join(accel,executable):findExecutable()
+  if(!command)return null
+  const card=await detect()
+  if(card?.kind!=='cuda')return null
+  return {...card,command,free:Math.min(card.free,store.limit(card))}
 }
-
-function capabilities() {
-  const ready = Boolean(findExecutable())
-  return {
-    engineReady: ready,
-    localModels: ready ? Object.keys(models).filter(installed) : [],
-    active: current?.ready ? { model: current.id } : null
-  }
+async function capabilities(){
+  const [card,local]=await Promise.all([hardware(),findExecutable()?store.list():[]])
+  return {localModels:local,gpu:card?.name||'',freeMiB:card?.free,
+    active:live?.ready?{model:live.model,device:live.device,layers:live.actual||live.layers}:null}
 }
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = net.createServer()
-    probe.once('error', reject)
-    probe.listen(0, host, () => {
-      const port = probe.address().port
-      probe.close(() => resolve(port))
-    })
+function freePort(){
+  return new Promise((resolve,reject)=>{
+    const probe=net.createServer()
+    probe.once('error',reject)
+    probe.listen(0,host,()=>{const port=probe.address().port;probe.close(()=>resolve(port))})
   })
 }
-
-function unload() {
-  if (current) {
-    const old = current
-    current = null
-    old.child.kill()
-    const force = setTimeout(() => old.child.kill('SIGKILL'), 2500)
-    force.unref()
-    closing = old.exited.then(() => clearTimeout(force))
-  }
+function unload(){
+  if(!live)return closing
+  const old=live
+  live=null
+  old.child.kill()
+  closing=old.exited.then(()=>sleep(200))
   return closing
 }
-
-// Connect directly to this process's loopback peer. Never resolve a remote
-// hostname, use an environment proxy, or follow a redirect.
-function request(runner, route, signal, data) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({
-      host, port: runner.port, path: route, agent: false, signal,
-      method: data ? 'POST' : 'GET', headers: runner.headers
-    }, res => {
-      if (res.statusCode === 200) return resolve(res)
-      res.resume()
-      reject(new Error('Runner not ready'))
-    })
-    req.once('error', reject)
-    req.end(data)
-  })
+function budget(id,card){
+  if(!card)return 0
+  // Q8 KV cache, 8k context. Reserve memory for the desktop and CUDA workspaces.
+  const free=Math.min(card.total,card.free)
+  const n=id==='sci'?Math.floor((free-1300)/195):Math.floor((free-1300)/91)
+  const cap=id==='sci'?33:37
+  return Math.max(0,Math.min(n,cap))
 }
-
-async function load(id, signal) {
-  if (!installed(id)) throw new Error('Model unavailable')
-  if (current?.ready && current.id === id) return current
-  await unload()
-  const command = findExecutable()
-  if (!command) throw new Error('Runner unavailable')
-  const port = await freePort()
+async function launch(id,signal,card,layers){
+  const port=await freePort()
   signal.throwIfAborted()
-
-  // This ephemeral value authenticates the child on its random loopback port.
-  // It never comes from the user's settings and is discarded with the process.
-  const secret = randomBytes(32).toString('hex')
-  const env = { LLAMA_API_KEY: secret }
-  for (const key of ['PATH', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH']) {
-    if (process.env[key]) env[key] = process.env[key]
-  }
-  const child = spawn(command, [
-    '--host', host, '--port', String(port), '--offline', '--no-webui', '--no-slots',
-    '--log-disable', '-m', path.join(engine, models[id]), '-c', '8192', '-np', '1',
-    '-b', '512', '-ub', '128', '--fit', 'on', '--fit-target', '1300',
-    '--reasoning', id === 'sci' ? 'on' : 'off'
-  ], { env, windowsHide: true, stdio: 'ignore' })
-  const handle = {
-    id, child, port, ready: false,
-    headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' }
-  }
-  current = handle
-  handle.exited = new Promise(resolve => {
-    function finish() {
-      if (current === handle) current = null
-      resolve()
-    }
-    child.once('exit', finish)
-    child.once('error', finish)
+  if(closed)throw Error('Folio は終了中です。')
+  const auth=randomBytes(32).toString('hex')
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+auth}
+  const url='http://'+host+':'+port
+  const gpu=win&&layers>0
+  const command=gpu?card.command:findExecutable()
+  if(!command)throw Error('llama-server をインストールして再起動してください。')
+  const args=['--host',host,'--port',String(port),'-m',path.join(cwd,files[id]),'-c','8192','-np','1','-t','8',
+    '--reasoning',id==='sci'?'on':'off','--no-webui','--no-slots','-b','512','-ub','128','-lv','4']
+  if(gpu)args.push('--device','CUDA0','-ngl',String(layers),'-fit','off','-fa','on','-ctk','q8_0','-ctv','q8_0')
+  else if(win)args.push('-ngl','0')
+  const child=spawn(command,args,{cwd,windowsHide:true,stdio:['ignore','ignore','pipe'],
+    env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,TEMP:process.env.TEMP,HOME:process.env.HOME,
+     TMPDIR:process.env.TMPDIR,LLAMA_API_KEY:auth,...(gpu?{CUDA_VISIBLE_DEVICES:card.index}:{})}})
+  const handle=live={model:id,url,headers,child,device:gpu?'CUDA':win?'CPU':'自動',layers,actual:0,ready:false}
+  handle.exited=new Promise(resolve=>{
+    const died=()=>{if(live===handle)live=null;resolve()}
+    child.once('error',died);child.once('exit',died)
   })
-  const deadline = Date.now() + 90000
-  while (current === handle && Date.now() < deadline && !signal.aborted) {
-    await delay(220)
-    if (current !== handle || signal.aborted) break
-    try {
-      const result = await request(handle, '/health', AbortSignal.timeout(1000))
-      result.resume()
-      if (current === handle && !signal.aborted) {
-        handle.ready = true
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data',s=>{
+    // Do not save prompts or model output. Only read the hardware summary.
+    if(handle.ready)return
+    const n=s.match(/offloaded (\d+)\/\d+ layers to GPU/)
+    if(n)handle.actual=Number(n[1])
+  })
+  const until=Date.now()+65000
+  while(live===handle&&Date.now()<until&&!signal.aborted&&!closed){
+    await sleep(200)
+    try{
+      const resp=await fetch(url+'/health',{headers,signal:AbortSignal.timeout(900)})
+      await resp.body?.cancel()
+      if(resp.ok&&live===handle&&!signal.aborted){
+        handle.ready=true
         return handle
       }
-    } catch { /* The model is still loading. */ }
+    }catch{}
   }
-  if (current === handle) await unload()
-  throw new Error('Local model startup failed')
-}
-
-async function complete(id, messages, stream, signal) {
-  const runner = await load(id, signal)
+  if(live===handle)await unload()
   signal.throwIfAborted()
-  const extra = id === 'sci' ? {
-    reasoning_effort: 'low', reasoning_format: 'deepseek',
-    reasoning_budget_tokens: 160, top_p: 0.95, top_k: 20
-  } : {}
-  return request(runner, '/v1/chat/completions', signal, JSON.stringify({
-    messages, stream, temperature: stream ? 0.22 : 0.08,
-    max_tokens: stream ? 1450 : 3900, ...extra
-  }))
+  throw Error(win?'選択したモデルの起動に失敗しました。':'llama-server と engine 内のモデルを確認してください。')
 }
-
-module.exports = { capabilities, complete, unload }
+async function acquire(id,signal){
+  if(!await store.verify(id))throw Error('ローカルモデルが見つかりません。')
+  if(live?.model===id&&live.ready)return live
+  await unload()
+  signal.throwIfAborted()
+  const card=await hardware()
+  const layers=budget(id,card)
+  if(layers){
+    try{return await launch(id,signal,card,layers)}
+    catch(e){if(closed||signal.aborted)throw e;await unload()}
+  }
+  // The fallback uses the same selected model with CPU inference.
+  return launch(id,signal,card,0)
+}
+async function complete(id='local',messages,signal,stream){
+  const handle=await acquire(id,signal)
+  signal.throwIfAborted()
+  const settings=id==='sci'?{reasoning_effort:'low',reasoning_format:'deepseek',reasoning_budget_tokens:160,top_p:.95,top_k:20,repeat_penalty:1}:{}
+  const r=await fetch(handle.url+'/v1/chat/completions',{
+    method:'POST',headers:handle.headers,signal,
+    body:JSON.stringify({messages,temperature:stream ? .22 : .08,max_tokens:stream?1450:3900,stream,...settings})
+  })
+  if(!r.ok){
+    await r.body?.cancel()
+    throw Error('モデルからの応答エラー（'+r.status+'）。短い範囲でお試しください。')
+  }
+  return r
+}
+function stop(){store.stop();closed=true;unload()}
+module.exports={store,available,capabilities,complete,unload,stop}

@@ -1,0 +1,46 @@
+@media screen {
+ #grantDialog{width:min(470px,92vw);padding:0;text-align:left}
+ #grantDialog::backdrop{background:#0e1a2873;backdrop-filter:blur(4px)}
+ .grantBody{padding:25px 26px;font:14px/1.65 var(--sans)}
+ .grantBody h3{margin-top:0;font-size:21px}
+ .grantBody .row{margin-top:17px;justify-content:flex-end;gap:10px}
+ .grantInfo,.grantBody .tiny{font:12px/1.65 var(--sans);color:var(--sub)}
+ .grantInfo a,.grantBody a{color:var(--ac);text-decoration:underline;text-underline-offset:3px}
+ .grantInfo{padding:8px 0}
+ .grantOK,.capRow{display:flex;gap:9px;align-items:flex-start;margin:12px 0}
+ .capRow{align-items:center;justify-content:space-between}
+ .grantOK input{accent-color:var(--ac);margin-top:5px;flex:none}
+ #grantUSD{background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font-weight:600;width:92px}
+ #grantError{color:var(--warn)}
+ #libraryPane #apiMeter{font:600 12px var(--sans);background:var(--soft);color:var(--ac);height:32px}
+ .lensBox{position:relative;overflow:hidden;border-radius:12px;line-height:1.4;isolation:isolate}
+ .lensBox img{display:block}
+ .lensBox.studying,.lensBox.studying .artZoom,.lensBox.studying .figImage{cursor:crosshair;touch-action:none}
+ .useLens,.diagramPoint{display:flex;align-items:center;position:absolute;z-index:2;padding:7px;border-radius:9px;background:#0b2435cf;backdrop-filter:blur(12px);color:#ecfcff;border:1px solid #d3f7ff66;box-shadow:0 2px 7px #10273945}
+ .useLens{right:54px;top:11px;width:32px;height:32px}
+ .useLens svg{width:16px;height:16px}
+ .useLens[aria-pressed=true],.useLens:hover,.diagramPoint:hover,.diagramPoint[aria-pressed=true]{background:#b3ffec;color:#102836}
+ .detailLens{width:clamp(110px,12vw,190px);aspect-ratio:1;pointer-events:none;border-radius:50%;border:2px solid #b7fff3;box-shadow:0 8px 18px #011b3377,0 0 0 4px #90f0d744;position:absolute;transform:translate(-50%,-50%);background-color:#122732;background-repeat:no-repeat;z-index:4}
+ .lumenGraphic img{height:auto;width:100%}
+ .lumenGraphic .useLens{right:12px}
+ .diagramPoint{padding:5px 11px;transform:translateX(-50%);font:550 12px var(--sans)}
+ .diagramPoint.teal{top:6%;left:26%}
+ .diagramPoint.gold{bottom:5%;left:50%;background:#372b18e3;color:#ffde8f;border-color:#ffe6ae88}
+ .diagramPoint.gold[aria-pressed=true]{color:#452f00;background:#ffe49e}
+ .atlasDetail,.lumenGraphic,.bookend{animation:dialog26 .32s var(--ease26)}
+ .atlasHeading button{flex:none}
+ .atlas .atlasKeys button[data-point][aria-pressed=true]{color:var(--ac);background:var(--soft)}
+ .atlas .atlasCredit .flipDiagram{color:var(--ac);font:550 12px var(--sans);margin-left:10px;text-decoration:underline;text-underline-offset:3px}
+ #jobs .jobFigures{display:grid!important;grid-template-columns:auto 1fr;grid-template-rows:auto;gap:1px 5px;align-items:center}
+ #jobs .jobFigures:empty,#jobs .jobWaiting .jobFigures{display:none!important}
+ #jobs .jobPercent{grid-row:1/3}
+ #jobs .jobFigures small{grid-column:2;text-align:right}
+ #jobs .jobFigures small[data-since]{font-size:10px}
+ #jobs .jobNote{font-family:var(--sans)}
+ #jobs .jobEntry .jobFigures .jobPercent.bump{animation:numberChange .35s var(--ease26)}
+ @keyframes numberChange{from{translate:0 3px;opacity:.65}}
+ @container reader (min-width:865px){body.withPanes #changeLight{display:inline-flex}}
+ @container reader (max-width:480px){.diagramPoint{padding:2px 6px;font-size:10px}.lumenGraphic .useLens{top:5px;right:6px}}
+ @media(prefers-reduced-motion:reduce){#jobs .jobEntry .jobFigures .jobPercent.bump{animation:none}}
+}
+@media print{.useLens,.detailLens,.diagramPoint,.cellNotice button,.readingRail{display:none}.lumenGraphic img{width:100%;height:auto}}

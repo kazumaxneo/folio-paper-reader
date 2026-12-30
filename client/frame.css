@@ -1,3 +1,5 @@
+
+
 *{box-sizing:border-box}
 :root{--bg:#fffefa;--bar:#f5f5f0;--ink:#1e302f;--sub:#687572;--line:#e1e5df;--ac:#14776d;--soft:#deede7;--ser:'Noto Serif JP',serif;--sans:Inter,'Noto Sans JP',sans-serif;--measure:812px;--size:17px;--lh:2;--side:260px}
 body[data-d="1"]{--bg:#fff;--bar:#f4f6fb;--ink:#202d43;--sub:#606e83;--line:#dfe5ef;--ac:#365fb9;--soft:#dee8fc;--ser:var(--sans);--measure:875px}

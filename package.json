@@ -1,6 +1,6 @@
 {
   "name": "folio-paper-reader",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "private": true,
   "description": "A local PDF reader for English and Japanese with optional on-device language models.",
   "engines": {
@@ -8,15 +8,21 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "start": "node build.cjs && node server/service.cjs",
-    "check": "node --check server/service.cjs && node --check server/local-runner.cjs && node build.cjs"
+    "start": "node build.cjs && node start.cjs",
+    "check": "node build.cjs && node tests/smoke.cjs",
+    "test": "npm run check"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource-variable/inter": "6.0.1",
     "@fontsource-variable/noto-sans-jp": "6.0.1",
     "@fontsource-variable/noto-serif-jp": "6.0.1",
     "@fontsource-variable/source-serif-4": "6.0.2",
     "lucide-static": "1.96.0",
     "pdfjs-dist": "5.4.624"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "nodemailer": "11.4.1",
+    "tesseract.js": "7.0.0"
   }
 }

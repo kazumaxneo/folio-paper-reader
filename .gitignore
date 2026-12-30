@@ -5,6 +5,17 @@
 !/package.json
 !/package-lock.json
 !/build.cjs
+!/start.cjs
+!/Folio.cmd
+!/Folio.command
+!/.gitattributes
+!/.github/
+!/.github/workflows/
+!/.github/workflows/check.yml
+!/tests/
+!/tests/*.cjs
+!/tools/
+!/tools/package.py
 !/client/
 !/client/*.css
 !/client/*.js
@@ -19,3 +30,4 @@
 *.key
 *.pdf
 *.gguf
+!/tests/portable.py

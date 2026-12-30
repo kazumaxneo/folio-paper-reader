@@ -3,7 +3,14 @@
  body.withPanes main{margin-left:var(--leftOffset);margin-right:var(--rightOffset);transition:none}
  body.withPanes #libraryPane{transform:none;transition:none;z-index:8}
  body.withPanes #libraryPane .mini{display:inline-flex;width:28px;height:28px;border-radius:6px}
- body.withPanes #desk{animation:none;max-width:100%;box-shadow:none}
+ .historyBar{display:flex;align-items:center;gap:9px;margin:0 14px 4px;font-size:12px;color:var(--muted)}
+.historyBar select,.historyBar button{font:inherit;color:inherit;background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:5px 7px;cursor:pointer}
+.historyBar button{margin-left:auto}
+.historyBar button:disabled{opacity:.45}
+#chat .chatTurn[hidden],#codexFields[hidden]{display:none}
+#chat .chatTurn:not([hidden])~.chatTurn{border-top:1px solid var(--line);margin-top:18px}
+#codexFields{display:grid;gap:10px}
+body.withPanes #desk{animation:none;max-width:100%;box-shadow:none}
  body.withPanes .headAI{padding-inline:14px;gap:6px}
  body.withPanes #desk .headAI .square{width:29px;height:32px;flex:none}
  body.withPanes #desk #modelLabel{min-width:0}
@@ -63,3 +70,83 @@
  @media(max-height:460px){#leftGrip{right:0}}
  @media(pointer:coarse){.paneGrip{width:18px}}
 }
+#job .flowLine{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
+#job .flowLine select,#batchKey{background:var(--bar);color:inherit;font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:100%}
+#job .flowLine button{font-size:18px;color:var(--ac)}
+#job .flowArt{display:flex;align-items:center;gap:7px;cursor:pointer}
+#job .row{flex-wrap:wrap;margin:12px 0 5px}
+#job .jobModel{max-width:100%;white-space:normal}
+#job .flowArt input{accent-color:var(--ac)}
+.obBar{display:flex;flex-wrap:wrap;align-items:center;gap:9px 18px;border-block:1px solid var(--line);padding:10px 0;margin:14px 0 22px;font-size:13px}
+.obBar span{font-size:12px}
+.obForm .obRedo{display:flex;align-items:center;gap:7px}
+.obForm .obRedo input{width:auto;accent-color:var(--ac)}
+.obSample{background:var(--bar);padding:16px;border-left:3px solid var(--ac);line-height:1.9;border-radius:6px}
+.obSample div{margin-left:1.5em}
+.obSample div:last-child{margin-left:3.5em}
+.obSample small,.ob small{color:var(--ac)}
+section{counter-reset:ob}
+.ob{font-size:1em;line-height:1.85;text-align:left;overflow-wrap:anywhere;padding:5px 0 10px}
+.obTitle{counter-increment:ob;position:relative;padding-left:2em;margin-bottom:.55em}
+.obTitle:before{content:counter(ob) ".";position:absolute;left:0;color:var(--ac);font-variant-numeric:tabular-nums}
+.obTitle strong{font-weight:680}
+.ob ol{list-style:lower-alpha;margin:.4em 0 .6em;padding-left:3.6em}
+.ob ol ol{list-style:lower-roman;padding-left:2.1em}
+.ob li{margin:.4em 0;padding-left:.4em}
+.ob li::marker{color:var(--ac)}
+.ob details{margin-left:2.25em;font-size:.83em}
+.ob details summary{cursor:pointer;color:var(--ac)}
+.ob details p{white-space:pre-wrap}
+@media(max-width:650px){.ob ol{padding-left:2em}.ob ol ol{padding-left:1.6em}}
+#jobs{margin:6px 8px;padding:9px 4px;border-block:1px solid var(--line);max-height:30vh;overflow:auto;flex:0 1 auto;font:12px/1.45 var(--sans)}
+#jobs .jobsTitle,#jobs .jobEntry>div,.flowOptions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.jobsTitle,.jobEntry small{color:var(--muted)}
+.jobsTitle button,.jobEntry span{color:var(--ac)}
+.jobEntry{margin-top:9px}
+.jobEntry small{display:block;font-size:11px;overflow-wrap:anywhere}
+.jobEntry progress{display:block;accent-color:var(--ac);width:100%;height:6px;margin:4px 0;border-radius:4px}
+#toggleLeft.working{box-shadow:inset 0 -3px var(--ac)}
+#job .flowOptions{justify-content:flex-start;gap:5px 15px;margin:5px 0}
+.flowOptions select{background:var(--bar);border-radius:7px;border:1px solid var(--line);font:inherit;font-size:13px;color:inherit;padding:4px 6px}
+#obBar[hidden],#jobs[hidden]{display:none!important}
+.jobEntry progress{appearance:none;border:0;background:var(--line);height:5px;overflow:hidden}
+.jobEntry progress::-webkit-progress-bar{background:var(--line);border-radius:5px}
+.jobEntry progress::-webkit-progress-value{background:var(--ac);border-radius:5px;transition:width .2s}
+.jobEntry progress:indeterminate{appearance:auto}
+#jobs .jobCancel{display:block;padding:4px 10px;border:1px solid currentColor;color:var(--ac);border-radius:7px;font-size:12px;margin-top:6px}
+#jobs .jobCancel:hover{background:var(--ac);color:var(--bar)}
+#jobs{max-height:36vh}
+
+@media screen{
+ .unit:has(>.paraMore){padding-right:34px}
+ .unit .paraMore{position:absolute;right:0;top:0;display:grid;place-content:center;width:29px;height:28px;font:600 17px/1 var(--sans);color:var(--sub);opacity:.65;border-radius:8px}
+ .unit.paired .paraMore{top:12px}
+ .unit .paraMore:hover,.unit .paraMore:focus-visible{opacity:1;color:var(--ac);background:var(--soft)}
+ .paraMenu{position:fixed;inset:auto;margin:0;width:min(310px,92vw);max-height:min(70vh,540px);overflow:auto;box-sizing:border-box;background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px;box-shadow:0 15px 45px #15273424;font:450 14px/1.65 var(--sans)}
+ .paraMenu>b,.paraMenu small,.paraMenu .translationBy{display:block;font-size:12px;padding:5px 8px;color:var(--sub);overflow-wrap:anywhere}
+ .paraMenu button,.paraMenu summary{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;padding:7px 8px;border-radius:7px}
+ .paraMenu summary:after{content:'＋';float:right;color:var(--ac)}
+ .paraMenu details[open] summary:after{content:'−'}
+ .paraMenu button:hover,.paraMenu summary:hover{background:var(--soft);color:var(--ac)}
+ .paraMenu p{padding:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+ .unit .ob,.unit .tx[lang="ja"]{font:445 var(--size)/calc(var(--lh) + .09) var(--body);letter-spacing:.022em;line-break:strict;text-align:start;font-kerning:normal}
+ body:not([data-font="1"]) .unit :is(.ob,.tx[lang="ja"]){font-family:"Noto Sans JP Variable","Hiragino Sans","Yu Gothic UI",sans-serif}
+ .ob .obTitle strong{font-weight:670;letter-spacing:.012em}
+ .ob li{margin-block:.48em}
+}
+@media print{.paraMore,.paraMenu{display:none!important}}
+body.welcome>:not(#modal){display:none!important}
+.welcome #modal .dialogHead button{display:none}
+.welcome #modal{width:min(620px,94vw);max-height:92dvh}
+.welcome #modal::backdrop{background:color-mix(in srgb,var(--ac) 7%,var(--bar));backdrop-filter:none}
+.paperOpen,.urlLine{display:flex;gap:10px}
+.paperOpen{flex-direction:column;padding:4px 0 12px}
+.paperOpen button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.urlLine input{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:14px}
+.paperOpen small,#impBooks small{color:var(--muted)}
+#loadStop[hidden]{display:none!important}
+#impStatus:not(:empty){color:var(--ac);padding:8px 0}
+#impBooks .nav{border-top:1px solid var(--line);line-height:1.55}
+#jobs .jobEntry>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px}
+#jobs .jobCancel{margin:0;min-width:44px;min-height:28px;background:color-mix(in srgb,var(--ac) 7%,transparent);font-weight:600}
+#jobs .jobEntry span{font-size:11px}

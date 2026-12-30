@@ -1,0 +1,92 @@
+/* Reading hierarchy is independent of the outline option. */
+#page .unit .formatted{white-space:normal;line-break:strict;overflow-wrap:anywhere}
+#page .formatted p{font:inherit;letter-spacing:inherit;line-height:inherit;margin:0 0 .78em;white-space:pre-line}
+#page .formatted p:last-of-type{display:inline;margin-bottom:0}
+#page .formatted p:has(+.paperHeading){display:block;margin-bottom:.68em}
+#page .paperHeading{display:block;position:relative;letter-spacing:.005em;text-align:left;line-break:strict;line-height:1.48;break-after:avoid;scroll-margin-top:84px;text-wrap:pretty;color:var(--ink);font-family:var(--sans)}
+#page .chapterHeading{margin:1.6em 0 .62em;padding-top:.66em;border-top:1px solid var(--line);font-size:1.68em;font-weight:760}
+#page .chapterHeading:before{content:"";height:2.5px;width:35px;position:absolute;top:-1px;left:0;background:var(--ac)}
+#page .chapterHeading small{display:inline-block;font-family:var(--roman);font-weight:660;font-size:.82em;color:var(--sub);margin-inline-start:.65em;letter-spacing:.01em}
+#page .minorHeading{font-weight:715;font-size:1.24em;margin:1.3em 0 .5em}
+#page .chapterHeading+.minorHeading{margin-top:.3em}
+#page .citationText{font:435 calc(var(--size) * .91)/1.68 var(--roman);color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;margin:.55em 0;text-align:left;grid-column:1/-1}
+#page .refOnly{display:block;padding-inline-start:0;margin-bottom:.5em}
+#page .refOnly:before{content:none}
+#page .formatted .cite{margin-inline-start:5px}
+#page .formatted:has(>.paperHeading:last-of-type):not(:has(>p:last-of-type:last-child))>.paperHeading+.cite{display:none}
+#page .unit:has(.formatted){margin-bottom:.87em}
+.refRule{display:inline-flex;align-items:center;gap:5px;color:var(--sub);font:12px var(--sans);margin:6px 0 1px}
+.refRule svg{width:14px;height:14px}
+#page .pdfSource:not(:empty){margin:0 0 14px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+.pdfSource .sourceWait{padding:20px;color:var(--sub);font:13px var(--sans);text-align:center}
+.pdfSource .pdfFigure{padding:0;width:100%;display:block;border:0;background:white}
+.pdfFigure img{display:block;max-width:100%;margin:auto;width:auto;height:auto;max-height:85vh;object-fit:contain}
+#page .originalLabel{font:600 13px var(--sans);color:var(--sub);display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:4px}
+#page .originalLabel b,#page .originalLabel button{display:flex;align-items:center;gap:6px}
+#page .originalLabel button{font:500 12px var(--sans);color:var(--ac)}
+.originalLabel svg{width:16px;height:16px}
+.pdfSource .useLens{right:10px}
+.pdfSource .lensBox{border:1px solid var(--line);border-radius:9px}
+#page .capGuide .painting:not(:empty):before{content:"AI 解説図　·　原図とは別に生成";color:var(--ac);font-family:var(--sans);padding-bottom:5px}
+#page .capGuide:not(:has(.painting:not(:empty))) .guideActions .smallAction{display:none}
+@media screen{
+ #libraryPane #jobs{flex:none;max-height:min(36dvh,340px);margin:5px 3px 3px;padding:4px 0;overflow-y:auto}
+ #libraryPane #jobs .jobsTitle{margin:0;min-height:24px;position:sticky;top:-4px;background:var(--bar);z-index:1}
+ #libraryPane [data-collapse]{font:600 11.8px var(--sans);height:25px;margin:0;padding:1px 4px;display:flex;align-items:center;justify-content:start;gap:5px;flex:1;color:var(--sub)}
+ #libraryPane [data-collapse] svg{width:14px;height:14px;transition:rotate .2s}
+ #libraryPane .collapsed [data-collapse] svg{rotate:-90deg}
+ #jobs.collapsed .jobEntry,#libraryPane .toc.collapsed :is(#chapters,#fold){display:none!important}
+ #libraryPane #jobs .jobEntry{margin:3px 0;padding:5px 8px;border-radius:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 4px}
+ #libraryPane #jobs .jobEntry>div{margin:0;min-width:0}
+ #libraryPane #jobs .jobEntry .jobTop{gap:4px;flex-wrap:nowrap}
+ #libraryPane #jobs .jobEntry .jobTop b{font:630 11.5px/1.4 var(--sans);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #libraryPane #jobs .jobEntry .jobTop span{font-size:10.5px}
+ #libraryPane #jobs .jobEntry .jobFigures{display:flex!important;gap:5px;align-items:baseline;flex-direction:row-reverse;justify-content:end}
+ #libraryPane #jobs .jobEntry .jobFigures small{font-size:10px;white-space:nowrap}
+ #libraryPane #jobs .jobEntry .jobFigures .jobPercent{font:650 16px/1.1 Inter,var(--sans);letter-spacing:-.03em}
+ #libraryPane #jobs .jobEntry .jobFigures em{font:600 10px/1 var(--sans);margin-left:1px}
+ #libraryPane #jobs .jobEntry .jobSegments{grid-column:1/-1;height:6px;margin:2px 0}
+ #libraryPane #jobs .jobEntry .jobTools{grid-column:1/-1;flex-wrap:nowrap;min-height:16px}
+ #libraryPane #jobs .jobTools small{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:30px}
+ #libraryPane #jobs .jobTools button{min-height:22px;min-width:24px;padding:2px 5px;border-radius:6px}
+ #libraryPane #jobs .jobTools [data-since]{flex:none;font-size:10px}
+ #libraryPane #jobs .jobEntry .jobResume,#libraryPane #jobs .jobNote{grid-column:1/-1}
+ #libraryPane #jobs .settled,#libraryPane #jobs .jobWaiting{padding-block:3px}
+ #libraryPane #jobs .jobEntry.settled .jobSegments{height:4px}
+ #libraryPane .toc{flex:1 1 auto;min-height:78px;display:flex;flex-direction:column;margin:6px 0 0;padding:0 0 5px;overflow:hidden}
+ #libraryPane .toc.collapsed{flex:0 0 34px;min-height:34px;padding:0;margin-bottom:auto}
+ #libraryPane .toc>.label{position:static;padding:3px;flex:none;background:transparent}
+ #chapters{overflow-y:auto;min-height:0;scrollbar-width:thin;padding:0 2px}
+ #libraryPane .toc .branch .nav{font-size:12.5px;line-height:1.5;padding:4px 8px;min-height:26px;height:auto;margin:0}
+ #libraryPane .branch .nav.active:before{top:6px;bottom:6px}
+ #libraryPane .branch .toggle{height:24px;margin:0}
+ #libraryPane .toc .pageGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(49px,1fr));gap:3px;margin:3px 0 8px}
+ #libraryPane #chapters .pageGrid .branch .nav{justify-content:center;align-items:center;min-height:26px;padding:2px 0;border:1px solid var(--line);border-radius:7px;font:530 11.5px var(--sans);font-variant-numeric:tabular-nums}
+ #libraryPane #chapters .pageGrid .branch .nav.active{border-color:color-mix(in srgb,var(--ac) 40%,var(--line))}
+ .chapterList{padding-top:5px;border-top:1px solid var(--line)}
+ #libraryPane .chapterList button{width:100%;display:flex;justify-content:space-between;padding:4px 6px;font:500 12px/1.52 var(--sans);height:auto;min-height:25px;margin:0;text-align:left}
+ .chapterList button span{color:var(--sub);font-size:10.5px}
+ #libraryPane .foot{padding-block:7px}
+ @container(max-width:216px){#libraryPane #jobs .jobEntry .jobTop span{display:none}#libraryPane #jobs .jobEntry.jobFailed .jobTop span{display:inline}#libraryPane #jobs .jobTools small{font-size:10px}}
+ @media(max-height:820px){
+ #libraryPane>.nav{height:31px;font-size:12px}
+ #libraryPane>.search{margin-bottom:5px}
+ #libraryPane .foot .track{margin:5px 0}
+ #libraryPane #jobs{max-height:32dvh}
+ }
+ @media(max-height:690px){#libraryPane .logo{height:43px}#libraryPane>.nav{height:29px}#libraryPane .toc{min-height:108px}}
+ @media(pointer:coarse){#libraryPane #chapters .pageGrid .branch .nav{min-height:34px}#libraryPane #jobs .jobTools button{min-height:29px}}
+}
+@media print{#page .capGuide{display:block;break-inside:avoid}#page .capGuide .guideTop,.originalLabel button,.pdfSource .useLens{display:none}}
+#page.importedPaper section{margin-top:16px;padding-top:0;border:0}
+#page.importedPaper section>h2{position:relative;display:flex;align-items:center;gap:11px;letter-spacing:.03em;font:550 12px/1.35 var(--sans);color:var(--sub);margin:17px 0 11px}
+#page.importedPaper section>h2::after{content:"";height:1px;flex:1;background:var(--line)}
+#page.importedPaper .chapterHeading[data-part="lead-0"]{margin-top:.65em}
+#page.importedPaper .customIntro h1{font-family:var(--roman);text-wrap:balance;line-height:1.25}
+#libraryPane #jobs .jobEntry .jobTop span{white-space:nowrap}
+#libraryPane #jobs .jobEntry .jobTools [data-since]{font-variant-numeric:tabular-nums;min-width:0;flex:0 0 auto;margin-inline-end:2px}
+#libraryPane #jobs .jobTools button svg{width:10px;height:10px}
+#libraryPane #jobs .jobTools button.jobCancel{gap:3px}
+#libraryPane #jobs .jobEntry .jobTop b{min-width:25px}
+@container (max-width:222px){#libraryPane #jobs .jobEntry .jobTools [data-since]{display:none}}
+@media screen and (max-height:800px){#libraryPane .toc .pageGrid{grid-template-columns:repeat(auto-fill,minmax(42px,1fr))}}

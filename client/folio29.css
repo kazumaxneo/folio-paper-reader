@@ -1,0 +1,51 @@
+body[data-d="12"]{--bg:#fff;--bar:#f7f9fb;--ink:#1d2732;--ac:#265e91;--line:#dde4eb;--sub:#536477;--soft:#e6f1fa;color-scheme:light}
+body[data-d="13"]{--bg:#fff9e9;--bar:#f8efd8;--ink:#342e23;--ac:#86560f;--line:#e4d7b9;--sub:#6e604a;--soft:#f3e5bf;--shine:#d59232;color-scheme:light}
+@media screen{
+ body.withPanes main{padding-top:var(--barHeight,61px)}
+ body.withPanes main>header{
+   position:fixed;inset:0 var(--rightOffset,0px) auto var(--leftOffset,0px);width:auto;
+   z-index:6;background:color-mix(in srgb,var(--bg) 96%,transparent);
+   box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 3%,transparent)
+ }
+ body.withPanes #libraryPane .foot .designDots{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:0}
+ body.withPanes #libraryPane .designDots button[data-quick-design]{width:100%;justify-content:center;min-width:0}
+ @container (max-width:225px){
+   body.withPanes #libraryPane .foot .designDots{grid-template-columns:repeat(7,minmax(0,1fr))}
+   body.withPanes #libraryPane .designDots button[data-quick-design]{height:20px}
+ }
+ #readingEdge{
+   --read:0;--light:color-mix(in srgb,var(--ac) 62%,var(--shine));
+   position:fixed;inset:0 auto 0 0;z-index:12;width:4px;pointer-events:none;
+   background:color-mix(in srgb,var(--ac) 8%,transparent)
+ }
+ #readingEdge i{
+   position:absolute;inset:0 0 auto;height:calc(100% * var(--read));border-radius:0 0 4px 0;
+   background:linear-gradient(to bottom,color-mix(in srgb,var(--ac) 23%,transparent),color-mix(in srgb,var(--ac) 75%,transparent) 62%,var(--light));
+   box-shadow:0 0 10px color-mix(in srgb,var(--light) 30%,transparent);
+ }
+ #readingEdge i::after{
+   content:"";position:absolute;inset:auto 0 0;height:min(55px,100%);border-radius:inherit;
+   background:linear-gradient(transparent,var(--shine));
+   filter:drop-shadow(0 0 4px var(--shine))
+ }
+ .welcome #readingEdge{display:none}
+}
+#atlasRail b{font-weight:640;line-height:1.5}
+#atlasRail b small{display:block;font-weight:480;font-size:11px;color:var(--sub)}
+#atlas .atlasLine b small{color:var(--sub);font-size:12px;font-weight:480;margin-left:10px}
+#atlas .atlasSwitch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:4px 0 10px}
+#atlas .atlasSwitch button{font:550 12px var(--sans);color:var(--ac);padding:6px 10px;background:var(--soft);border-radius:6px}
+#atlas .atlasSwitch button:hover{box-shadow:inset 0 0 0 1px var(--ac)}
+#atlas .atlasSwitch button[aria-pressed=true]{color:var(--bg);background:var(--ac)}
+#atlas .atlasSwitch .retryPlate{margin-left:auto;background:none}
+#atlas .pdfSource{margin:0}
+#atlas .pdfSource .pdfFigure img{display:block;object-fit:contain;height:auto;width:100%;max-height:51vh}
+#atlas .pdfSource .lensBox{background:white;overflow:visible}
+#atlas .pdfSource .useLens{top:-40px;right:0}
+#atlas .pdfSource .originalLabel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px;padding-right:45px;margin-bottom:7px;font:550 12px var(--sans)}
+#atlas .originalLabel b,#atlas .originalLabel button{display:flex;align-items:center;gap:6px}
+#atlas .originalLabel b{margin-right:auto}
+#atlas .originalLabel button{color:var(--ac)}
+#atlas .pdfSource .pdfFigure{border-radius:8px;overflow:hidden}
+#atlas .atlasLine>div{display:flex;flex-wrap:wrap;align-items:center;gap:1px}
+@media(max-width:650px){#atlas .atlasSwitch .retryPlate{margin-left:0}}

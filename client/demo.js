@@ -37,7 +37,7 @@ function examplePaper() {
     }
   ]
   return {
-    id: 'demo', demo: true,
+    id: 'demo', demo: true, bytes: samplePDF(rows),
     title: '夜空の明るさと星座の見え方',
     titleEn: 'Sky Brightness and the Shape of a Constellation',
     note: '本文と観察データは、表示用に作成した架空の例です。',
@@ -45,4 +45,31 @@ function examplePaper() {
     count: 2, total: rows.length,
     rows: rows.map(row => ({ h: '', flag: '', ...row }))
   }
+}
+
+// Build the two-page fictional source locally so the PDF tab works offline.
+function samplePDF(rows) {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ]
+  const literal = text => text.replace(/[^\x20-\x7e]/g,' ').replace(/[()\\]/g,'\\$&')
+  for (const n of [1,2]) {
+    let body = 'BT 54 770 Td /F 18 Tf (Sky Brightness and the Shape of a Constellation) Tj\n'
+    body += '0 -30 Td /F 11 Tf (Fictional example   /   '+n+' of 2) Tj\n'
+    for(const r of rows.filter(x=>x.p===n)) {
+      body+='0 -36 Td /F 14 Tf ('+literal(r.se||r.s)+') Tj /F 11 Tf\n'
+      for(const line of literal(r.e).match(/.{1,86}(?:\s|$)/g)||[])body+='0 -18 Td ('+line+') Tj\n'
+    }
+    body += 'ET\n'
+    objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 820] /Resources << /Font << /F 3 0 R >> >> /Contents '+(objects.length+2)+' 0 R >>',
+      '<< /Length '+body.length+' >>\nstream\n'+body+'endstream')
+  }
+  let pdf='%PDF-1.4\n',xref='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n'
+  objects.forEach((s,i)=>{
+    xref+=String(pdf.length).padStart(10,'0')+' 00000 n \n'
+    pdf+=(i+1)+' 0 obj\n'+s+'\nendobj\n'
+  })
+  return new TextEncoder().encode(pdf+xref+'trailer\n<< /Size '+(objects.length+1)+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF\n')
 }

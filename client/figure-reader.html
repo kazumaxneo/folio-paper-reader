@@ -1,0 +1,18 @@
+<style>__STYLE__</style>
+<div class="screen">
+<div class="shell">
+<header><div class="brand"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M1 5q9 0 13 5v19Q8 24 1 24Z"/><path d="M17 10q5-5 14-5v5q-9 0-14 5Zm0 8q5-5 14-5v4q-9 1-14 5Zm0 7q5-5 14-5v4q-9 0-14 5Z"/></svg><strong>Folio</strong><span>図を読む</span></div>
+<div class="actions"><div class="lang" role="group" aria-label="図注の言語"><button id="translated" aria-pressed="true">日本語</button><button id="original" aria-pressed="false">EN</button></div>
+<button class="round" id="theme" aria-label="明るい配色に切り替え">@sun@@moon@</button><button class="round" id="dismiss" aria-label="図を閉じる" title="閉じる（Esc）" autofocus>@x@</button></div></header>
+<main>
+<figure><figcaption class="between meta"><div class="figInfo"><button id="backFig" class="step" aria-label="前の図" title="前の図">@chevron-left@</button><b id="figLabel"></b><button id="forwardFig" class="step" aria-label="次の図" title="次の図">@chevron-right@</button><i></i><span id="pageno"></span></div><button id="expand">@maximize@ 拡大</button></figcaption>
+<div id="status" role="status">原図を読み込み中…</div>
+<div class="stack" hidden><span class="sheet"></span><button id="paper" aria-label="原図を全画面で確認"><span id="frame"><img id="art" alt="" draggable="false"><span id="focus"></span></span></button></div>
+<div id="panels" role="group" aria-label="図のパネルを選択"><span id="marker"></span></div></figure>
+<article><div class="copy" id="copy" aria-live="polite" aria-atomic="true" lang="ja"><div class="eyebrow" id="eyebrow"></div><h1 id="title"></h1><div id="kind"></div><p id="legend"></p><div class="extra" id="note"></div></div>
+<div class="pager between"><div class="number"><b id="num"></b><span id="total"></span></div><div class="actions"><button class="round" id="prev" aria-label="前のパネル">@arrow-left@</button><button id="next"><span id="nextText"></span>@arrow-right@</button></div></div></article>
+</main>
+<footer><div class="ref"><b id="citation"></b><span id="source"></span><span id="credit" hidden></span></div><button class="doi" id="pdf"><span></span>@arrow-up-right@</button></footer>
+</div>
+<dialog id="dialog" aria-label="原図の拡大表示"><div class="between"><b id="bigTitle"></b><div class="actions"><button id="zoom">さらに拡大</button><button class="round" id="close" aria-label="拡大表示を閉じる">@x@</button></div></div><div id="large"><img alt=""></div></dialog>
+</div>

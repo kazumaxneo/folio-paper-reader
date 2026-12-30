@@ -1,31 +1,34 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%23226d60' d='M2 6Q10 6 16 12V32Q10 26 2 26ZM19 11Q23 5 33 3L33 9Q25 10 19 16ZM19 18Q25 12 33 11V17Q25 18 19 23ZM19 25Q25 20 33 19V26Q25 27 19 32Z'/%3E%3C/svg%3E"><title>Folio　｜　論文リーダー</title><style>__STYLE__</style>
 <body>
+<div id="readingEdge" aria-hidden="true"><i></i></div>
 <div class="shade" onclick="side()"></div>
 <aside id="libraryPane" aria-label="サイドバー">
 <div class="logo"><svg viewBox="0 0 36 36" fill="currentColor"><path d="M2 6Q10 6 16 12V32Q10 26 2 26Z"/><path d="M19 11Q23 5 33 3L33 9Q25 10 19 16Z"/><path opacity=".76" d="M19 18Q25 12 33 11V17Q25 18 19 23Z"/><path opacity=".5" d="M19 25Q25 20 33 19V26Q25 27 19 32Z"/></svg>Folio<button class="square mini" onclick="side()" title="閉じる">@x@</button></div>
 <button class="nav search" onclick="search()">@search@ 論文内を検索 <kbd id="key">Ctrl K</kbd></button>
 <button class="nav" onclick="lib()">@library-big@ ライブラリ</button>
-
+<button class="nav" onclick="gallery()" id="figbutton">@images@ 図表一覧 <small id="nf">0</small></button>
 <button class="nav" onclick="saved()">@bookmark@ ブックマーク</button>
 <button class="nav" onclick="allNotes()">@notebook-pen@ AIメモ</button>
+<div id="jobs" hidden aria-label="AIの処理状況"></div>
+<button class="nav" id="mailButton" onclick="mailPaper()">@mail@ メール・PDF保存</button>
 <button class="nav" onclick="modelSettings()" id="modelButton">@sliders-horizontal@ AIモデル <small id="activeModel">未設定</small></button>
-<div class="toc"><div class="label">目次 </div><nav id="chapters"></nav></div>
-<div class="foot"><div class="meter"><span id="pageAt">1 / 2 ページ</span><span id="pct">0%</span></div><div class="track"><div id="progress"></div></div><button class="nav" onclick="stylePanel()">@settings-2@ 表示設定 <span class="swatch"><i style="background:#f7f5ed"></i><i style="background:#dfebef"></i><i style="background:#233534"></i></span></button></div></aside>
+<div class="toc"><div class="label">目次 <button onclick="fold()" id="fold" title="目次を展開・折りたたむ">@list-tree@</button></div><nav id="chapters"></nav></div>
+<div class="foot"><div class="meter"><span id="pageAt">1 / 1 ページ</span><span id="pct">0%</span></div><div class="track"><div id="progress"></div></div><button class="nav" onclick="stylePanel()">@settings-2@ 表示設定 <span class="swatch"><i style="background:#f7f5ed"></i><i style="background:#dfebef"></i><i style="background:#233534"></i></span></button></div></aside>
 <main><header>
 <div class="group"><button id="toggleLeft" class="square" onclick="side()" title="サイドバー" aria-controls="libraryPane" aria-expanded="true">@panel-left@</button><span class="vline"></span><button class="square prev" id="prev" title="前の章" onclick="go(current-1)">@chevron-left@</button><button class="square prev" id="next" title="次の章" onclick="go(current+1)">@chevron-right@</button></div>
 <div id="modes" class="modes"></div>
 <div class="group"><button class="square" onclick="stylePanel()" title="書体と配色">Aa</button><button id="save" class="square" title="しおりを挟む" onclick="mark()">@bookmark@</button><button class="square full" onclick="focusMode()" id="focus" title="集中モード" aria-pressed="false">@maximize@</button><span class="vline"></span><button id="aiOpen" onclick="showDesk()">@sparkles@<span>AIに質問</span></button><button id="toggleRight" class="square" onclick="toggleDesk()" title="AIパネルを表示" aria-controls="desk" aria-expanded="false">@panel-right@</button></div>
 </header>
-<article id="page"></article></main>
+<article id="page"></article><div id="sheetView" hidden></div></main>
 <dialog id="modal"><div class="row dialogHead"><h3 id="heading"></h3><button class="square" onclick="modal.close()" title="閉じる">@x@</button></div><div class="body" id="content"></div></dialog>
 <input type="file" accept=".pdf,application/pdf" hidden id="pickPDF">
 <div id="selection" hidden>
-<button onclick="begin(5)" title="右クリックまたは Alt＋Enter でも質問できます" aria-keyshortcuts="Alt+Enter">@sparkles@ これはどういうこと？</button><button onclick="begin(0)">詳しく解説</button><button onclick="begin(1)">やさしく</button><button onclick="begin(2)">翻訳</button><button onclick="begin(4)">関係を整理</button><button onclick="begin(3)">批判的に読む</button><button onclick="begin(-2)">原文</button><button onclick="begin(-1)">@message-circle@ 質問</button></div>
+<button onclick="begin(5)" title="右クリックまたは Alt＋Enter でも質問できます" aria-keyshortcuts="Alt+Enter">@sparkles@ これはどういうこと？</button><button onclick="begin(0)">詳しく解説</button><button onclick="begin(1)">やさしく</button><button onclick="begin(2)">翻訳</button><button onclick="begin(4)">関係を整理</button><button onclick="paintSelection()">@image@ 図解を作成</button><button onclick="begin(3)">批判的に読む</button><button onclick="begin(-2)">原文</button><button onclick="begin(-1)">@message-circle@ 質問</button></div>
 <div id="desk" hidden>
 <div class="headAI">@sparkles@ 論文に質問 <button class="square" title="新しい質問" onclick="resetDesk()">@square-pen@</button><button class="square" title="閉じる" onclick="closeDesk()">@x@</button></div>
 <div id="quote">文章を選択するか、表示中の段落について質問してください。</div>
 <div id="chat"></div>
-<div class="composer"><textarea maxlength="800" rows="3" id="question" placeholder="さらに掘り下げる…"></textarea><div class="row"><button id="modelLabel" onclick="modelSettings()">未設定 · ローカル</button><button class="square primary" title="送信" id="send" onclick="send()">@arrow-up@</button></div></div>
+<div class="composer"><textarea maxlength="800" rows="3" id="question" placeholder="さらに掘り下げる…"></textarea><div class="row"><button id="modelLabel" onclick="modelSettings(null,true)">未設定 · ローカル</button><button class="square primary" title="送信" id="send" onclick="send()">@arrow-up@</button></div></div>
 <div class="disclaim">AIの回答は原文と照らし合わせてください。</div></div>
 
 <script>__SCRIPT__</script>

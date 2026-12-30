@@ -1,0 +1,63 @@
+#modelSetup{margin:12px 0 16px;border:1px solid var(--line);background:var(--raised,var(--bar));border-radius:14px;overflow:hidden;font:500 13px/1.55 var(--sans);color:var(--ink)}
+#modelSetup summary,#modelSetup button,#setupBody .setupDevice,#setupBody .setupDevice div,#setupBody .setupDevice label,#setupBody .setupModel,.setupProgress,.setupFoot,#micStatus,#openAnother{display:flex;align-items:center;gap:8px}
+#modelSetup summary{cursor:pointer;padding:12px 14px;font-weight:680;font-size:14px;list-style:none}
+#modelSetup summary::-webkit-details-marker{display:none}
+#modelSetup svg,#openAnother svg{width:16px;height:16px;flex:none}
+#modelSetup summary>svg:first-child{color:var(--ac);width:18px;height:18px}
+#modelSetup summary>svg:last-child{transition:transform .2s}
+#modelSetup[open] summary>svg:last-child{transform:rotate(180deg)}
+#setupSelected{margin-left:auto;font-size:12px;color:var(--ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#setupBody{padding:0 14px 10px;min-height:32px}
+#setupBody .setupDevice{background:var(--soft);padding:8px 10px;border-radius:9px;justify-content:space-between;flex-wrap:wrap;font-size:12px}
+#setupBody .setupDevice div{flex-wrap:wrap;gap:4px 7px}
+#setupBody .setupDevice label{font-size:12px;flex-direction:row;white-space:nowrap;margin:0}
+#gpuLimit{width:auto;min-width:83px;min-height:32px;margin:0;font:650 13px var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:4px 6px}
+#setupBody .setupModel{justify-content:space-between;padding:10px 0;flex-wrap:wrap}
+#setupBody .setupModel+.setupModel{border-top:1px solid var(--line)}
+#setupBody .setupModel b{font-size:14px;font-weight:670}
+#setupBody .setupModel.current b{color:var(--ac)}
+#setupBody .setupModel small{display:block;color:var(--sub,var(--muted));font-size:11.5px}
+#setupBody .setupReason,#setupNote{font-size:12px;overflow-wrap:anywhere}
+#setupBody button,#openAnother,#micButton{border-radius:9px;font:650 12.5px var(--sans);color:var(--ac);padding:7px 12px;background:var(--soft)}
+#setupBody button[data-install]:enabled{color:var(--bg);background:var(--ac)}
+#setupBody button:disabled{opacity:.65;cursor:default}
+#setupBody button:hover:enabled,#openAnother:hover,#micButton:hover{box-shadow:inset 0 0 0 1px var(--ac)}
+#modelSetup #setupRefresh{margin-left:auto;font-size:12px;white-space:nowrap;background:none;padding:4px 0 4px 8px;box-shadow:none}
+#setupRefresh svg{width:13px;height:13px}
+.setupFoot{justify-content:space-between;border-top:1px solid var(--line);padding-top:5px}
+.setupProgress{flex-basis:100%;font:600 12px var(--sans);color:var(--ac)}
+.setupProgress progress{flex:1;min-width:0;accent-color:var(--ac);height:9px}
+#modelDownloadLink{display:flex;align-items:center;gap:7px;color:var(--ac);font-weight:650;padding:7px 0}
+#modelDownloadLink svg{width:16px;height:16px}
+#openAnother{justify-content:center;height:34px;min-width:34px;white-space:nowrap;gap:5px;padding:0 8px}
+#openAnother svg{width:17px;height:17px}
+#desk .composer #modelLabel{min-width:0;max-width:calc(100% - 96px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#desk .composer #micButton{margin-left:auto;padding:0;width:35px;height:35px;flex:none;display:grid;place-items:center}
+#micButton[aria-pressed=true]{color:white;background:#b23d3b}
+#micButton[aria-pressed=true] svg{width:15px;fill:currentColor}
+#micStatus{font:550 12px/1.6 var(--sans);margin:6px 0;color:var(--ac)}
+#micStatus[hidden],#micCancel[hidden],#setupNote[hidden]{display:none!important}
+#micCancel{margin-left:auto;padding:5px;white-space:nowrap}
+@container reader (max-width:1230px){
+ #openAnother span{display:none}
+}
+@container reader (max-width:1140px){
+ body.withPanes header #atlasOpen small{display:none}
+ body.withPanes header #modes button{padding-inline:6px;gap:4px}
+}
+@container reader (max-width:1060px){
+ body.withPanes header #modes svg{display:none}
+}
+@container reader (max-width:760px){
+ body.withPanes header .prev,body.withPanes header .vline{display:none}
+}
+@media(max-width:560px){
+ #setupBody{padding-inline:10px}
+ #modelSetup summary{padding:11px 10px;gap:5px;font-size:13px}
+ #modelSetup #setupBody button{font-size:12px;padding:8px;gap:4px}
+ #setupBody .setupModel small{font-size:11px}
+ #setupBody .setupModel b{font-size:13px}
+ #setupBody .setupDevice{gap:5px}
+ #setupBody .setupDevice label{width:100%;justify-content:space-between}
+}
+@media print{#openAnother,#modelSetup{display:none}}

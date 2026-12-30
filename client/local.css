@@ -17,10 +17,13 @@
 .modelSettings #scope .deviceLine{border-top:1px solid var(--line);margin-top:4px;padding-top:11px;flex-wrap:wrap;gap:4px 7px;font-size:12px;color:var(--sub)}
 .deviceLine strong{font-weight:600;overflow-wrap:anywhere}
 .modelCaution{font-weight:530}
+#cloudFields{display:grid;gap:7px}
+#modelHelp,#keyHelp{line-height:1.72}
 #modelProblem:empty{display:none}
 #modelProblem{color:var(--ink);border-left:3px solid #ba884b;padding-left:10px}
 #applyModel{min-width:104px;justify-content:center;margin-left:auto}
-.jobModel:hover,.translationBy button:hover{text-decoration:underline;text-underline-offset:3px}
+#forgetKey{padding-inline:0}
+#forgetKey:hover,.jobModel:hover,.translationBy button:hover{text-decoration:underline;text-underline-offset:3px}
 .jobModel,.translationBy button{font:520 12px/1.6 var(--sans);color:var(--ac);gap:4px;padding:4px 0;overflow-wrap:anywhere}
 .jobModel{margin-right:auto;padding:6px 4px}
 .jobModel svg,.translationBy svg{width:14px;height:14px;flex:none}

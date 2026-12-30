@@ -24,7 +24,7 @@ const panes=(()=>{
   const left=visibleLeft()&&!narrow.matches, right=!desk.hidden&&!phone.matches
   const pool=w-(narrow.matches?392:420)
   const leftMin=Math.min(205,w),rightMin=Math.min(265,w)
-  const leftDefault=narrow.matches?Math.min(300,Math.floor(.84*w)):w<=1150?221:247
+  const leftDefault=narrow.matches?Math.min(300,Math.floor(.84*w)):w<=1150?225:264
   const rightDefault=phone.matches?Math.min(395,w):clamp(Math.round(w*.29),350,450)
   const navMax=narrow.matches?Math.max(leftMin,w-40):pool-(right?rightMin:0)
   const aiMax=phone.matches?w:pool-(left?leftMin:0)
@@ -198,4 +198,4 @@ const panes=(()=>{
 function initPanes(){panes.init()}
 function side(){panes.toggleSide()}
 function focusMode(){panes.concentrate()}
-function toggleDesk(){desk.hidden?openDesk():closeDesk()}
+function toggleDesk(){desk.hidden?openAI():closeDesk()}
