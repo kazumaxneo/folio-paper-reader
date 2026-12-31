@@ -17,8 +17,48 @@ extension Reading {
         return paper.figures.map { f in
             let caption = paper.passages.first { $0.page == f.page && $0.original.contains(f.title) }?.translation ?? ""
             let p = Visual.Panel(label:"全体",original:f.caption,translation:caption)
-            return Visual(title:f.title,kind:"figure",base:f.id,style:"PDF",page:f.page,asset:0,panels:[p])
+            let table = f.title.lowercased().contains("table") || f.title.contains("表")
+            return Visual(title:f.title,kind:table ? "table" : "figure",base:f.id,style:"PDF",page:f.page,asset:0,panels:[p])
         }
+    }
+    // Only use coordinates of actual standalone marker glyphs on an unrotated
+    // page. Tables, ambiguous markers, and multi-figure pages stay intact.
+    func detectedPanels(_ item: Visual) -> [Visual.Panel] {
+        guard item.kind == "figure", item.style == "PDF", item.asset == 0,
+              paper.figures.filter({$0.page == item.page}).count == 1,
+              let page = document?.page(at:item.page-1), page.rotation == 0,
+              let text = page.string, let base = item.panels.first,
+              let rule = try? NSRegularExpression(pattern:#"(?m)^[ \t]*\(?([a-zA-Z])[.)]?[ \t]*$"#) else { return item.panels }
+        let frame = page.bounds(for:.cropBox)
+        guard frame.width > 0 && frame.height > 0 else { return item.panels }
+        let matches = rule.matches(in:text,range:NSRange(text.startIndex...,in:text))
+        guard (2...40).contains(matches.count) else { return item.panels }
+        var spots = [(String,CGRect)]()
+        for c in "abcdefghijklmnopqrstuvwxyz" {
+            let found = matches.filter { (text as NSString).substring(with:$0.range(at:1)).lowercased() == String(c) }
+            guard found.count == 1, let selection = page.selection(for:found[0].range(at:1)) else { break }
+            let b = selection.bounds(for:page)
+            guard frame.contains(b), b.height > 3 else { break }
+            spots.append((selection.string ?? String(c),CGRect(x:b.minX-frame.minX,y:frame.maxY-b.maxY,width:b.width,height:b.height)))
+        }
+        guard spots.count >= 2, let first = spots.first?.1, first.minX < frame.width*0.45 else { return item.panels }
+        var panels = [base]
+        for (label,b) in spots {
+            guard (0.7...1.4).contains(b.height/first.height) else { return item.panels }
+            let others = spots.map(\.1)
+            let x = max(0,b.minX-4), y = max(0,b.minY-4)
+            var right = frame.width, end = frame.height
+            for point in others where abs(point.minY - b.minY) < 1.6*b.height && point.minX > b.maxX {
+                right = min(right,point.minX)
+            }
+            for point in others where point.minY > b.maxY && point.minX < right {
+                end = min(end,point.minY)
+            }
+            guard right-x > frame.width*0.11, end-y > frame.height*0.07 else { return item.panels }
+            let rect = [x/frame.width,y/frame.height,(right-x)/frame.width,(end-y)/frame.height].map { Double($0) }
+            panels.append(.init(label:label,original:base.original,translation:base.translation,rect:rect))
+        }
+        return panels
     }
 }
 
@@ -88,6 +128,10 @@ struct VisualReader: View {
     }
     private func show(_ n: Int, _ part: Int = 0) {
         guard items.indices.contains(n), items[n].panels.indices.contains(part) else { return }
+        if items[n].panels.count == 1 && items[n].style == "PDF" {
+            let old = items[n]
+            items[n] = Visual(title:old.title,kind:old.kind,base:old.base,style:old.style,page:old.page,asset:old.asset,panels:reading.detectedPanels(old))
+        }
         index = n
         panel = part
         let item = items[n]
@@ -158,7 +202,9 @@ struct VisualReader: View {
                         Button(items[n].style) { show(n) }
                     }
                 } label:{ Label(item.style,systemImage:"square.stack").font(.subheadline.bold()) }
-                Text(panel == 0 ? "図の読み方" : "パネル \(part.label)").font(.title2.bold())
+                Text(item.kind == "table" ? (panel == 0 ? "表の読み方" : part.label) : (panel == 0 ? "図の読み方" : "パネル \(part.label)")).font(.title2.bold())
+                if panel > 0 && part.rect == nil { Text("位置を特定できないため全体を表示しています。").font(.footnote).foregroundStyle(.secondary) }
+                if panel > 0 && item.style == "PDF" { Text("PDFの記号から推定した範囲です。図注は全体のものです。").font(.footnote).foregroundStyle(.secondary) }
                 if !part.translation.isEmpty {
                     Text(part.translation).lineSpacing(6)
                     if !part.original.isEmpty && part.original != part.translation {
@@ -217,10 +263,16 @@ struct EvidenceView: View {
                     Section {
                         VStack(alignment:.leading,spacing:12) {
                             Text(cards[i].question).font(.headline)
+                            Text((cards[i].translated == true ? "訳文" : "原文") + (cards[i].weak == true ? "  ·  関連候補" : "  ·  抜粋"))
+                                .font(.caption).foregroundStyle(.secondary)
                             Text(cards[i].quote).font(.callout).lineSpacing(5).textSelection(.enabled)
                                 .padding(.leading,12).overlay(alignment:.leading){ Rectangle().fill(Color.ink.opacity(0.4)).frame(width:3) }
                             HStack {
                                 Button("p. \(cards[i].page) ↗") { reading.cite(cards[i].page) }
+                                if let p = reading.paper.passages.first(where:{ !$0.isHeading && ($0.sourceID ?? $0.id) == cards[i].sourceID &&
+                                    ($0.original.contains(cards[i].quote) || $0.translation.contains(cards[i].quote)) }) {
+                                    Button("本文") { reading.reveal(p) }
+                                }
                                 ForEach(reading.plates.filter { cards[i].figures.contains($0.base) && ($0.kind == "figure" || $0.kind == "table") }.prefix(3),id:\.base) { f in
                                     Button(f.title) { reading.showFigure(f.base) }
                                 }
@@ -229,7 +281,9 @@ struct EvidenceView: View {
                                 Text("AIの見解").font(.caption.bold()).foregroundStyle(.secondary)
                                 Text(cards[i].analysis).lineSpacing(5).textSelection(.enabled)
                             }
-                            if let note = cards[i].note, !note.isEmpty { Text("自分のメモ　\(note)").font(.callout) }
+                            TextField("自分のメモ",text:Binding(get:{cards[i].note ?? ""},set:{ cards[i].note = $0 }),axis:.vertical)
+                                .textFieldStyle(.roundedBorder)
+                                .onChange(of:cards[i].note) { persist() }
                             Button("この観点をAIに質問") { reading.facet = i; reading.panel = .evaluate }
                                 .buttonStyle(.borderless).disabled(reading.running)
                         }.padding(.vertical,5)
@@ -239,6 +293,12 @@ struct EvidenceView: View {
                 .toolbar { Button("閉じる") { reading.panel = nil } }
                 .onAppear { cards = reading.paper.evidence }
         }
+    }
+    private func persist() {
+        var data = reading.paper.extras ?? StudyData()
+        data.review = cards
+        reading.paper.extras = data
+        reading.save()
     }
 }
 

@@ -148,7 +148,7 @@ enum Documents {
         try prepare()
         try data.write(to: file(paper.id, ext: "pdf"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         let caption = "同じ晩に見えた星の数を、丘・公園・市街地の順に比較します。棒が長いほど、肉眼で見えた星が多い地点です。"
-        let panels = [Visual.Panel(label:"全体",original:"Visible stars",translation:caption),
+        let panels = [Visual.Panel(label:"全体",original:"Visible stars",translation:caption,rect:[0.04,0.67,0.92,0.27]),
                       .init(label:"a",original:"Hill and Park",translation:"丘は23個、公園は18個。差は5個です。",rect:[0.04,0.70,0.90,0.14]),
                       .init(label:"b",original:"City",translation:"市街地では11個。1晩だけの観察で原因までは特定できません。",rect:[0.04,0.82,0.90,0.09])]
         paper.extras = StudyData(visuals:[Visual(title:"図1",kind:"figure",base:"fig1",style:"原図",page:2,asset:0,panels:panels)])
@@ -171,17 +171,14 @@ enum Documents {
     }
     func importPDF(_ url: URL) {
         guard !working else { return }
-        guard selected == nil else {
-            error = "開いている論文を閉じてから読み込んでください。"
-            return
-        }
         working = true
         Task {
             defer { working = false }
             do {
                 let paper = try await Task.detached(priority: .userInitiated) { try Documents.read(url) }.value
                 refresh()
-                selected = paper
+                if selected == nil { selected = paper }
+                else { error = "「\(paper.title)」をライブラリに追加しました。" }
             } catch { self.error = error.localizedDescription }
         }
     }

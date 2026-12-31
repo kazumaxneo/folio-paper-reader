@@ -41,6 +41,11 @@ struct FolioApp: App {
         WindowGroup {
             LibraryScreen()
                 .tint(.ink).environmentObject(shelf).environmentObject(cloud)
+                .onOpenURL { url in
+                    if url.isFileURL && ["pdf","folio"].contains(url.pathExtension.lowercased()) {
+                        shelf.importPDF(url)
+                    }
+                }
         }
     }
 }
@@ -122,11 +127,6 @@ struct LibraryScreen: View {
             .sheet(isPresented:$settings) { SettingsScreen() }
             .fullScreenCover(item:$shelf.selected,onDismiss:{ shelf.refresh() }) { paper in
                 ReaderScreen(paper:paper).tint(.ink)
-            }
-            .onOpenURL { url in
-                if url.isFileURL && ["pdf","folio"].contains(url.pathExtension.lowercased()) {
-                    shelf.importPDF(url)
-                }
             }
             .fileImporter(isPresented:$importing,allowedContentTypes:[.pdf,.folioPaper]) { result in
                 switch result {

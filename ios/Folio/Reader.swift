@@ -15,6 +15,7 @@ enum ReaderTool: String, Identifiable {
     @Published var progress = ""
     @Published var stopping = false
     var focusFigure: String?
+    @Published var paragraph: Int?
     var facet = 0
     let document: PDFDocument?
     init(_ paper: Paper) {
@@ -41,10 +42,20 @@ enum ReaderTool: String, Identifiable {
         save()
     }
     func star() {
-        if !paper.bookmarks.insert(paper.page).inserted { paper.bookmarks.remove(paper.page) }
+        if !paper.bookmarks.insert(paper.page).inserted {
+            paper.bookmarks.remove(paper.page)
+            let removed = Set(pagePassages.compactMap(\.sourceID))
+            paper.extras?.bookmarkRows.removeAll(where:removed.contains)
+        }
         save()
     }
     var pagePassages: [Passage] { paper.passages.filter { $0.page == paper.page } }
+    func reveal(_ passage: Passage) {
+        if mode == .pdf { mode = .translation }
+        jump(passage.page)
+        paragraph = passage.id
+        panel = nil
+    }
     var previous: Passage? { paper.passages.first { $0.page < paper.page && $0.endPage >= paper.page } }
     func run(_ plan: TaskGroupPlan, using cloud: CloudSession, limit: Int) {
         guard !running, plan.paperID == paper.id, plan.reserve <= limit, plan.reserve <= cloud.remaining,
@@ -110,7 +121,7 @@ struct ReaderScreen: View {
                 HStack(spacing:0) {
                     tool(.visuals,"図を読む","photo.on.rectangle")
                     tool(.listen,"聞く","headphones")
-                    tool(.review,"批判的に読む","scale.3d")
+                    tool(.review,"批判的に読む","list.bullet.clipboard")
                     tool(.notes,"メモ","note.text")
                 }.padding(.horizontal,12).padding(.top,-8)
                 ProgressView(value:Double(reading.paper.page),total:Double(reading.paper.count)).tint(.ink)
@@ -119,6 +130,7 @@ struct ReaderScreen: View {
                         PaperPDF(document:document, page:reading.paper.page, changed:{ reading.jump($0) })
                     } else { ContentUnavailableView("原本がありません",systemImage:"doc.badge.ellipsis") }
                 } else {
+                    ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment:.leading,spacing:18) {
                             if reading.paper.page == 1 {
@@ -139,6 +151,7 @@ struct ReaderScreen: View {
                             }
                             ForEach(reading.pagePassages) { p in
                                 PassageView(p:p, mode:reading.mode, size:size*textScale)
+                                    .id(p.id)
                             }
                             if reading.paper.page < reading.paper.count {
                                 Button { reading.jump(reading.paper.page+1) } label: {
@@ -147,6 +160,12 @@ struct ReaderScreen: View {
                             }
                         }.padding(.horizontal,21).padding(.vertical,22)
                     }.id("\(reading.mode.rawValue)-\(reading.paper.page)").frame(maxWidth:.infinity,maxHeight:.infinity)
+                        .onChange(of:reading.paragraph,initial:true) {
+                            if let target = reading.paragraph {
+                                DispatchQueue.main.async { proxy.scrollTo(target,anchor:.top); reading.paragraph = nil }
+                            }
+                        }
+                    }
                 }
                 if reading.running {
                     HStack {
@@ -327,6 +346,19 @@ struct PaperIndex: View {
                     if reading.paper.bookmarks.isEmpty { Text("しおりはまだありません。").foregroundStyle(.secondary) }
                     ForEach(reading.paper.bookmarks.sorted(),id:\.self) { n in
                         Button("p. \(n)") { go(n) }
+                    }
+                    let marked = Set(reading.paper.extras?.bookmarkRows ?? [])
+                    let links = reading.paper.passages.filter { p in
+                        !p.isHeading && marked.contains(p.sourceID ?? -1) && reading.paper.bookmarks.contains(p.page)
+                    }
+                    if !links.isEmpty {
+                        Section("PCで保存した段落") {
+                            ForEach(links) { p in
+                                Button { reading.reveal(p) } label:{
+                                    Text("p. \(p.page)　\(p.translation.isEmpty ? p.original : p.translation)").lineLimit(3)
+                                }
+                            }
+                        }
                     }
                 }
             }.navigationTitle("論文を移動").navigationBarTitleDisplayMode(.inline)

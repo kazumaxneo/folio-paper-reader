@@ -32,6 +32,8 @@ struct Evidence: Codable {
     let figures: [String]
     var analysis = ""
     var note: String?
+    var weak: Bool?
+    var translated: Bool?
 }
 
 // No paths or executable content. Asset 0 is always the source PDF.
@@ -130,9 +132,11 @@ extension Paper {
             }
             guard let p = source.max(by:{score($0)<score($1)}) else { return nil }
             let quote = String((p.translation.isEmpty ? p.original : p.translation).prefix(340))
-            let matches = (extras?.visuals ?? []).filter { ($0.kind == "figure" || $0.kind == "table") && $0.page == p.page }
+            let matches = figures.filter { link in
+                quote.localizedCaseInsensitiveContains(link.title) || p.original.localizedCaseInsensitiveContains(link.title)
+            }
             return Evidence(title:pair.0,question:pair.1,quote:quote,page:p.page,sourceID:p.sourceID ?? p.id,
-                            figures:matches.map(\.base))
+                            figures:matches.map(\.id),weak:score(p) < 3,translated:!p.translation.isEmpty)
         }
     }
 }
@@ -151,8 +155,13 @@ struct SpokenLine: Equatable {
 
 extension Paper {
     func script(_ mode: AudioMode) -> [SpokenLine] {
-        let main = passages.filter { $0.canTranslate && !PaperParser.optionalSections.contains($0.section) }
-        let body = mode == .findings ? main.filter { $0.section.range(of:"結果|考察|結果と議論|議論|results?|findings|discussion",options:[.regularExpression,.caseInsensitive]) != nil } : main
+        let main = passages.filter { $0.canTranslate && !PaperParser.optionalSections.contains($0.section) &&
+            !["研究資金","申告事項","補足情報","免責事項","巻末の図説明","その他の情報"].contains($0.section) }
+        let implicit = !main.contains { $0.section.hasPrefix("結果") } && main.contains { $0.section.hasPrefix("考察") }
+        let body = mode == .findings ? main.filter {
+            $0.section.range(of:"結果|考察|議論|results?|findings|discussion",options:[.regularExpression,.caseInsensitive]) != nil ||
+            (implicit && $0.section.hasPrefix("本文 › "))
+        } : main
         func split(_ text: String, _ page: Int) -> [SpokenLine] {
             let value = text.replacingOccurrences(of:#"([。！？]|[.!?](?=\s+[A-Z]))"#,with:"$1\n",options:.regularExpression)
             return value.split(separator:"\n").flatMap { raw -> [SpokenLine] in
@@ -183,13 +192,27 @@ extension Paper {
             pools[idx] += split(text.replacingOccurrences(of:#"(?m)^\s*[-•・]\s*"#,with:"",options:.regularExpression),p.page)
         }
         var out = [SpokenLine]()
+        // Redistribute unused time to long sections. Sample complete sentences
+        // across a section so the final observations can be heard too.
+        let durations = pools.map { $0.reduce(0.0) { $0+$1.seconds } }
+        var budgets = groups.indices.map { min(groups[$0].2,durations[$0]) }
+        let unused = max(0,535-budgets.reduce(0,+))
+        let need = durations.reduce(0,+) - budgets.reduce(0,+)
+        if need > 0 {
+            for i in groups.indices { budgets[i] += min(1,unused/need)*(durations[i]-budgets[i]) }
+        }
         for (index,pool) in pools.enumerated() where !pool.isEmpty {
             let intro = index == 2 && pools.indices.allSatisfy({$0 == 2 || pools[$0].isEmpty}) ? "本文の要点を、順にたどりましょう。" : groups[index].1
             out.append(SpokenLine(page:pool[0].page,text:intro))
-            var left = groups[index].2
-            for line in pool where left >= line.seconds {
-                out.append(line)
-                left -= line.seconds
+            let budget = budgets[index]
+            var elapsed = 0.0, used = 0.0
+            for line in pool {
+                let duration = line.seconds
+                if used <= elapsed * budget / max(0.1,durations[index]) + 0.01 && used+duration <= budget+0.01 {
+                    out.append(line)
+                    used += duration
+                }
+                elapsed += duration
             }
         }
         return out
