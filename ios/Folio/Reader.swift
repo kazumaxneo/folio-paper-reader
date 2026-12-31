@@ -22,6 +22,7 @@ enum ReaderTool: String, Identifiable {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-folio-pdf") { mode = .pdf }
         if ProcessInfo.processInfo.arguments.contains("-folio-translate") { panel = .tasks }
+        if ProcessInfo.processInfo.arguments.contains("-folio-ask") { panel = .chat }
         #endif
     }
     func save() {

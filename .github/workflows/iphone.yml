@@ -10,7 +10,7 @@ permissions:
 jobs:
   iphone:
     runs-on: macos-latest
-    timeout-minutes: 18
+    timeout-minutes: 22
     defaults:
       run:
         working-directory: ios
@@ -23,6 +23,9 @@ jobs:
           xcodebuild -version
           swiftc Folio/Paper.swift Folio/Tasks.swift Tests/main.swift -o "$RUNNER_TEMP/test"
           "$RUNNER_TEMP/test"
+      - name: Build for physical iPhone without signing
+        run: |
+          xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build
       - name: Build for iPhone Simulator
         run: |
           xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build
@@ -44,7 +47,12 @@ jobs:
           capture library
           capture reading -folio-sample
           capture pdf -folio-sample -folio-pdf
-          capture estimate -folio-sample -folio-translate
+          capture estimate -folio-import-check -folio-translate
+          xcrun simctl ui "$device" appearance dark
+          capture teacher -folio-reopen-check -folio-ask
+          data=$(xcrun simctl get_app_container "$device" org.folioreader.paper.ios data)
+          test "$(cat "$data/Documents/FolioCheck")" = ok
+          xcrun simctl shutdown "$device"
       - name: Save simulator previews
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,6 +61,3 @@ jobs:
           path: ${{ runner.temp }}/screens
           retention-days: 3
           if-no-files-found: ignore
-      - name: Build for physical iPhone without signing
-        run: |
-          xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build

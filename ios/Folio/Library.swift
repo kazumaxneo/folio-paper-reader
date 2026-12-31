@@ -42,7 +42,7 @@ enum Documents {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        guard size < 65 * 1024 * 1024 else { throw ReadingError.invalid("64 MB 以下のPDFを選んでください。") }
+        guard size <= 64 * 1024 * 1024 else { throw ReadingError.invalid("64 MB 以下のPDFを選んでください。") }
         guard let pdf = PDFDocument(url: url), pdf.pageCount > 0 else {
             throw ReadingError.invalid("PDFを開けません。端末に保存してから再度お試しください。")
         }
@@ -146,3 +146,43 @@ enum Documents {
         do { try Documents.remove(id); refresh() } catch { self.error = error.localizedDescription }
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+// Exercise PDFKit and disk persistence across two clean launches without a provider request.
+extension Shelf {
+    func importCheck() {
+        do {
+            let sample = try Documents.demo()
+            var copy = try Documents.read(Documents.file(sample.id, ext:"pdf"))
+            try Documents.remove(sample.id)
+            precondition(copy.count == 2 && copy.translatable >= 4)
+            precondition(copy.chapters.contains("要旨") && copy.chapters.contains("結果"))
+            let plan = TaskGroupPlan.make(.translate,for:copy,sections:["結果"],onlyPage:false,brief:false)
+            precondition(plan.parts.count == 1 && plan.calls[0].text.contains("23") && plan.reserve < 250_000)
+            let result = plan.parts[0].index
+            copy.title = sample.title
+            copy.page = 2
+            copy.bookmarks = [2]
+            copy.passages[result].translation = "丘では23個、公園では18個、市街地では11個の星が見えた。"
+            copy.answers = [Answer(page:2,question:"サンプルの丘と市街地で星の数はどう違う？",text:"丘では23個、市街地では11個でした。差は12個です。")]
+            try Documents.save(copy)
+            UserDefaults.standard.set(copy.id.uuidString,forKey:"TestPaper")
+            selected = copy
+        } catch { fatalError("Sample import failed: \(error)") }
+    }
+    func reopenCheck() {
+        do {
+            let id = UUID(uuidString:UserDefaults.standard.string(forKey:"TestPaper")!)!
+            let value = try Documents.load(id)
+            precondition(items.contains { $0.id == id && $0.page == 2 && $0.stars == 1 && $0.translated == 1 })
+            precondition(value.answers.first?.page == 2 && value.bookmarks == [2])
+            precondition(PDFDocument(url:Documents.file(id,ext:"pdf"))?.pageCount == 2)
+            selected = value
+            let demo = try Documents.demo()
+            try Documents.remove(demo.id)
+            precondition(!FileManager.default.fileExists(atPath:Documents.file(demo.id,ext:"pdf").path))
+            try Data("ok".utf8).write(to:URL.documentsDirectory.appending(path:"FolioCheck"))
+        } catch { fatalError("Persistence test failed: \(error)") }
+    }
+}
+#endif

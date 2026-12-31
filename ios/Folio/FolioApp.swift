@@ -143,7 +143,12 @@ struct LibraryScreen: View {
                 loaded = true
                 shelf.refresh()
                 #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("-folio-sample") { shelf.sample() }
+                let flags = ProcessInfo.processInfo.arguments
+                if flags.contains("-folio-sample") { shelf.sample() }
+                #if targetEnvironment(simulator)
+                if flags.contains("-folio-import-check") { shelf.importCheck() }
+                if flags.contains("-folio-reopen-check") { shelf.reopenCheck() }
+                #endif
                 #endif
             }
         }

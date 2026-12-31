@@ -40,6 +40,20 @@ for bad in ["http://my.chatgpt.site","https://abc.chatgpt.site@else.test","https
 }
 let empty = PaperParser.parse(["",""],title:"Scan")
 precondition(empty.count == 2 && empty.translatable == 0)
+let sample = ["Nature | Vol 123 | July 2025 | 12","Article","A sample study","Author A",
+              "Observations of the night sky are often made on clear evenings.",
+              "Our question is which of three locations had the most stars.",
+              "The sample is deliberately small to illustrate how to read a paper.",
+              "The three study locations include the park and a dry hillside.",
+              "Identical measures at all three locations allow a comparison.",
+              "The final count was 23.",
+              "Earlier studies considered a related question.","Online content","An appendix.",
+              "1.","Doe, A. A study (2024).","2. Smith, B. More (2025).","3. Ray, C. Another (2023)."]
+let implicit = PaperParser.parse([sample.joined(separator:"\r\n")], title:"A sample study")
+precondition(implicit.chapters == ["要旨","序論","付記"])
+precondition(implicit.passages.filter { $0.isReference && !$0.isHeading }.count == 3)
+let labels = PaperParser.parse(["Results\nThe plot is shown below.\n" + String(repeating:"label 123\n",count:15) + "Fig. 1 | Plot."],title:"Figure")
+precondition(!labels.passages.contains { $0.original.contains("label 123") } && labels.figures.count == 1)
 print("Folio core tests passed")
 for path in CommandLine.arguments.dropFirst() {
     let body = try String(contentsOfFile:path,encoding:.utf8)
