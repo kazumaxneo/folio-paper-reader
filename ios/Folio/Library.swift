@@ -109,14 +109,14 @@ enum Documents {
     @MainActor static func demo() throws -> Paper {
         let title = "Reading the night sky"
         let pages = [
-            "Abstract\nHow does light affect our view of the stars? In this fictional example we compared the same patch of sky from three sites.\n\nIntroduction\nWe counted the stars visible to the naked eye at each site on the same night.",
-            "Results\nWe saw 23 stars on the hill, 18 in the park and 11 in the city centre. The difference between the hill and the city centre was 12 stars.\n\nDiscussion\nThe sky appeared brighter in the city. A single night cannot establish the cause of the difference.\n\nReferences\n1. Folio demo. Illustrative data only."
+            "Abstract\nIn this fictional example, the observations suggest that fewer stars were visible under the brighter city sky.\n\nIntroduction\nWe counted the stars visible to the naked eye in the same patch of sky at three sites on the same night. Each site was sampled only once.",
+            "Results\nWe saw 23 stars on the hill, 18 in the park and 11 in the city centre (Fig. 1). The hill and the city centre differed by 12 stars.\n\nDiscussion\nA single night cannot establish the cause of the difference. Clouds might also affect visibility. Further observations on nights with similar cloud cover are needed.\n\nReferences\n1. Folio demo. Illustrative data only."
         ]
         let translations = [
-            "光は星の見え方にどう影響するのか。この架空の例では、3地点から空の同じ範囲を観察して比較した。",
-            "同じ夜に、それぞれの場所で肉眼で見える星を数えた。",
-            "丘では23個、公園では18個、市街地では11個の星が見えた。丘と市街地の差は12個だった。",
-            "市街地の空はより明るく見えた。1晩の観察だけでは、差が生じた原因を特定できない。"
+            "この架空の観察例は、空が明るい市街地では見える星が少ないことを示唆している。",
+            "同じ夜に3地点から空の同じ範囲を見て、肉眼で見える星を数えた。各地点での観察は1回だけで、反復はない。",
+            "丘では23個、公園では18個、市街地では11個の星が見えた（図1）。丘と市街地で見えた星の数は12個違った。",
+            "1晩の観察だけでは、差が生じた原因を特定できない。雲の量も星の見え方に影響した可能性がある。雲の量が同程度の夜に、さらに観察を重ねる必要がある。"
         ]
         var paper = PaperParser.parse(pages, title: title)
         paper.sample = true
@@ -201,6 +201,8 @@ extension Shelf {
             let png = PDFDocument(data:pdf)!.page(at:1)!.thumbnail(of:CGSize(width:425,height:620),for:.cropBox).pngData()!
             var study = sample.extras!
             study.review = sample.evidence
+            precondition(Set(study.review.map(\.quote)).count == 6)
+            precondition(study.review[1].page == 2 && study.review[1].figures == ["fig1"] && study.review[1].quote.contains("23"))
             study.visuals.append(Visual(title:"詳解",kind:"supplement",base:"fig1",style:"テスト",page:2,asset:1,panels:study.visuals[0].panels))
             let transfer = FolioArchive(version:1,title:sample.title,count:2,page:2,passages:sample.passages,bookmarks:[2],answers:[],extras:study,lengths:[pdf.count,png.count])
             let header = try JSONEncoder().encode(transfer)

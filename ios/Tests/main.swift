@@ -59,6 +59,11 @@ precondition(implicit.script(.findings).isEmpty)
 let listen = PaperParser.parse(["Results\nWe saw 23 stars. The next site had 11.\nDiscussion\nThe counts differ.\nReferences\n1. Doe, A. (2020)."],title:"Test")
 precondition(listen.script(.findings).count == 3 && listen.script(.digest).count >= 3)
 precondition(!listen.script(.all).contains { $0.text.contains("Doe") })
+let readingStudy = PaperParser.parse(["Abstract\nWe compared the count of visible stars in three sites. We found fewer in town.",
+    "Results\nWe observed 23 stars on the hill and 11 in town.\nDiscussion\nOne night cannot establish causation. Clouds might affect the counts. Further observations are needed."],title:"Two pages")
+let evidence = readingStudy.evidence
+precondition(evidence[0].page == 1 && evidence[1].page == 2 && evidence[1].quote.contains("23"))
+precondition(evidence[2].quote.contains("cannot") && evidence[4].quote.contains("might") && evidence[5].quote.contains("Further"))
 print("Folio core tests passed")
 for path in CommandLine.arguments.dropFirst() {
     if path.hasSuffix(".folio") {

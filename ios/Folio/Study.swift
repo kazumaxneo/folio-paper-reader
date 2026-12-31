@@ -257,7 +257,7 @@ struct EvidenceView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { Text("抜粋は確認の出発点です。著者の記述と解釈を分けて検討しましょう。").font(.callout) }
+                    Section { Text("抜粋の根拠は、ページ番号や図から確認できます。").font(.callout) }
                 if cards.isEmpty { Text("本文のある論文で利用できます。") }
                 ForEach(cards.indices,id:\.self) { i in
                     Section {

@@ -120,23 +120,45 @@ extension Paper {
     var evidence: [Evidence] {
         if let saved = extras?.review, saved.count == Self.prompts.count { return saved }
         let source = passages.filter { $0.canTranslate && !PaperParser.optionalSections.contains($0.section) }
-        let patterns = ["示す|示し|結論|suggest|conclud|show","比較|観察|[0-9]%|observed|compared|found",
-                        "限界|できない|特定でき|cannot|uncertain|limitation","信頼区間|標本|統計|[Pp]\\s*[<=>]|interval|mean|sample|\\d+%",
+        let patterns = ["示す|を示し|示唆|結論|認めた|suggest|conclud|show that|we found",
+                        "増減|差は|有意|減少|増加|[0-9]%|observed|differ|higher|lower|found",
+                        "限界|できない|特定でき|不明|cannot|uncertain|limitation",
+                        "信頼区間|標本|統計|中央値|反復|繰り返|[Pp]\\s*[<=>]|interval|mean|sample|replicate|\\d+%",
                         "可能性|別の|かもしれ|alternativ|might|could","今後|検証|必要|future|further|needed"]
         let prefer = ["結論|要旨|考察","結果","考察","結果|方法","考察","考察|結論"]
+        var used = Set<String>()
         return Self.prompts.enumerated().compactMap { i, pair in
-            func score(_ p: Passage) -> Int {
-                let s = p.translation + p.original
-                return (p.section.range(of:prefer[i],options:.regularExpression) != nil ? 2 : 0)
-                    + (s.range(of:patterns[i],options:[.regularExpression,.caseInsensitive]) == nil ? 0 : 3)
+            var best: (p:Passage,quote:String,score:Int,direct:Bool)?
+            for p in source {
+                let text = p.translation.isEmpty ? p.original : p.translation
+                let matching = p.section.range(of:prefer[i],options:.regularExpression) != nil
+                let lines = text.replacingOccurrences(of:#"([。！？]|[.!?](?=\s+[A-Z]))"#,with:"$1\n",options:.regularExpression)
+                for line in lines.split(separator:"\n") {
+                    let quote = String(line.trimmingCharacters(in:.whitespacesAndNewlines).prefix(340))
+                    guard !quote.isEmpty else { continue }
+                    let direct = quote.range(of:patterns[i],options:[.regularExpression,.caseInsensitive]) != nil
+                    let hasData = quote.contains(where:\.isNumber)
+                    var score = matching ? (i == 1 ? 8 : 4) : 0
+                    if direct { score += 6 }
+                    if i == 1 && hasData { score += 4 }
+                    if i == 3 && hasData && matching { score += 2 }
+                    if used.contains(quote) { score -= 5 }
+                    if quote.count < 12 || quote.hasSuffix("?") || quote.hasSuffix("？") { score -= 5 }
+                    if score > (best?.score ?? Int.min) { best = (p,quote,score,direct || (i == 1 && hasData && matching)) }
+                }
             }
-            guard let p = source.max(by:{score($0)<score($1)}) else { return nil }
-            let quote = String((p.translation.isEmpty ? p.original : p.translation).prefix(340))
+            guard let best else { return nil }
+            let (p,quote) = (best.p,best.quote)
+            used.insert(quote)
             let matches = figures.filter { link in
-                quote.localizedCaseInsensitiveContains(link.title) || p.original.localizedCaseInsensitiveContains(link.title)
+                quote.localizedCaseInsensitiveContains(link.title) || p.original.localizedCaseInsensitiveContains(link.title) ||
+                p.translation.localizedCaseInsensitiveContains(link.title)
+            }
+            let targets = matches.map { link in
+                extras?.visuals.first(where: { $0.title == link.title && $0.page == link.page })?.base ?? link.id
             }
             return Evidence(title:pair.0,question:pair.1,quote:quote,page:p.page,sourceID:p.sourceID ?? p.id,
-                            figures:matches.map(\.id),weak:score(p) < 3,translated:!p.translation.isEmpty)
+                            figures:targets,weak:!best.direct,translated:!p.translation.isEmpty)
         }
     }
 }
