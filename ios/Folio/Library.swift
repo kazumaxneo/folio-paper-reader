@@ -2,6 +2,11 @@ import Foundation
 import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
+import ImageIO
+
+extension UTType {
+    static let folioPaper = UTType(exportedAs:"org.folioreader.paper.archive",conformingTo:.data)
+}
 
 enum Documents {
     static var root: URL {
@@ -33,7 +38,7 @@ enum Documents {
         }.sorted { $0.updated > $1.updated }
     }
     static func remove(_ id: UUID) throws {
-        for ext in ["pdf", "json"] {
+        for ext in ["pdf", "json", "images"] {
             let path = file(id, ext: ext)
             if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
         }
@@ -42,6 +47,10 @@ enum Documents {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        if url.pathExtension.lowercased() == "folio" {
+            guard size > 0, size <= 512 * 1024 * 1024 else { throw ReadingError.invalid("512 MB 以下のFolioファイルを選んでください。") }
+            return try restore(Data(contentsOf:url,options:.mappedIfSafe))
+        }
         guard size <= 64 * 1024 * 1024 else { throw ReadingError.invalid("64 MB 以下のPDFを選んでください。") }
         guard let pdf = PDFDocument(url: url), pdf.pageCount > 0 else {
             throw ReadingError.invalid("PDFを開けません。端末に保存してから再度お試しください。")
@@ -68,6 +77,34 @@ enum Documents {
             try save(paper)
         } catch { try? remove(paper.id); throw error }
         return paper
+    }
+    static func image(_ id: UUID, _ n: Int) -> URL {
+        file(id,ext:"images").appending(path:String(n))
+    }
+    static func restore(_ data: Data) throws -> Paper {
+        let (paper,ranges) = try FolioArchive.open(data)
+        try prepare()
+        do {
+            let pdfURL = file(paper.id,ext:"pdf")
+            try data[ranges[0]].write(to:pdfURL,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+            guard let doc = PDFDocument(url:pdfURL), !doc.isLocked, doc.pageCount == paper.count else { throw FolioArchive.invalid }
+            try FileManager.default.createDirectory(at:file(paper.id,ext:"images"),withIntermediateDirectories:true)
+            for i in ranges.indices.dropFirst() {
+                try autoreleasepool {
+                    let img = data[ranges[i]]
+                    guard let source = CGImageSourceCreateWithData(img as CFData,nil),
+                          let type = CGImageSourceGetType(source) as String?,
+                          [UTType.png.identifier,UTType.jpeg.identifier,UTType.webP.identifier].contains(type),
+                          let meta = CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString: Any],
+                          let w = meta[kCGImagePropertyPixelWidth] as? Int,
+                          let h = meta[kCGImagePropertyPixelHeight] as? Int,
+                          (1...32000).contains(w), (1...32000).contains(h), w*h <= 80_000_000 else { throw FolioArchive.invalid }
+                    try img.write(to:image(paper.id,i),options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+                }
+            }
+            try save(paper)
+            return paper
+        } catch { try? remove(paper.id); throw error }
     }
     @MainActor static func demo() throws -> Paper {
         let title = "Reading the night sky"
@@ -110,6 +147,12 @@ enum Documents {
         }
         try prepare()
         try data.write(to: file(paper.id, ext: "pdf"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let caption = "同じ晩に見えた星の数を、丘・公園・市街地の順に比較します。棒が長いほど、肉眼で見えた星が多い地点です。"
+        let panels = [Visual.Panel(label:"全体",original:"Visible stars",translation:caption),
+                      .init(label:"a",original:"Hill and Park",translation:"丘は23個、公園は18個。差は5個です。",rect:[0.04,0.70,0.90,0.14]),
+                      .init(label:"b",original:"City",translation:"市街地では11個。1晩だけの観察で原因までは特定できません。",rect:[0.04,0.82,0.90,0.09])]
+        paper.extras = StudyData(visuals:[Visual(title:"図1",kind:"figure",base:"fig1",style:"原図",page:2,asset:0,panels:panels)])
+        paper.figures = [FigureLink(title:"図1",caption:caption,page:2)]
         try save(paper)
         return paper
     }
@@ -128,6 +171,10 @@ enum Documents {
     }
     func importPDF(_ url: URL) {
         guard !working else { return }
+        guard selected == nil else {
+            error = "開いている論文を閉じてから読み込んでください。"
+            return
+        }
         working = true
         Task {
             defer { working = false }
@@ -153,6 +200,24 @@ extension Shelf {
     func importCheck() {
         do {
             let sample = try Documents.demo()
+            let pdf = try Data(contentsOf:Documents.file(sample.id,ext:"pdf"))
+            let png = PDFDocument(data:pdf)!.page(at:1)!.thumbnail(of:CGSize(width:425,height:620),for:.cropBox).pngData()!
+            var study = sample.extras!
+            study.review = sample.evidence
+            study.visuals.append(Visual(title:"詳解",kind:"supplement",base:"fig1",style:"テスト",page:2,asset:1,panels:study.visuals[0].panels))
+            let transfer = FolioArchive(version:1,title:sample.title,count:2,page:2,passages:sample.passages,bookmarks:[2],answers:[],extras:study,lengths:[pdf.count,png.count])
+            let header = try JSONEncoder().encode(transfer)
+            var packet = FolioArchive.magic
+            withUnsafeBytes(of:UInt32(header.count).littleEndian) { packet.append(contentsOf:$0) }
+            packet.append(header); packet.append(pdf); packet.append(png)
+            let restored = try Documents.restore(packet)
+            let stored = try Documents.load(restored.id)
+            precondition(stored.bookmarks == [2] && stored.page == 2 && stored.extras?.visuals.count == 2)
+            precondition(stored.translated == 4 && stored.evidence.count == 6 && stored.script(.findings).count >= 2)
+            let storedImage = try Data(contentsOf:Documents.image(stored.id,1))
+            precondition(storedImage == png)
+            try Documents.remove(stored.id)
+            precondition(!FileManager.default.fileExists(atPath:Documents.image(stored.id,1).path))
             var copy = try Documents.read(Documents.file(sample.id, ext:"pdf"))
             try Documents.remove(sample.id)
             precondition(copy.count == 2 && copy.translatable >= 4)

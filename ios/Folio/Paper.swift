@@ -10,6 +10,9 @@ struct Passage: Identifiable, Codable, Equatable {
     var outline = ""
     var isHeading = false
     var isReference = false
+    var brief: String?
+    var sourceOutline: String?
+    var sourceID: Int?
     var canTranslate: Bool { !isHeading && !isReference && !original.isEmpty }
     var pageLabel: String { page == endPage ? "p. \(page)" : "pp. \(page)–\(endPage)" }
 }
@@ -39,6 +42,7 @@ struct Paper: Identifiable, Codable {
     var page = 1
     var updated = Date()
     var sample = false
+    var extras: StudyData?
 
     var chapters: [String] {
         var seen = Set<String>()

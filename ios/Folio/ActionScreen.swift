@@ -4,6 +4,7 @@ struct ActionScreen: View {
     @EnvironmentObject private var cloud: CloudSession
     @ObservedObject var reading: Reading
     let asking: Bool
+    var reviewing = false
     @AppStorage("runLimit") private var limit = 250_000
     @State private var kind: OperationKind = .translate
     @State private var onlyPage = true
@@ -16,19 +17,22 @@ struct ActionScreen: View {
     @FocusState private var editing: Bool
 
     private var plan: TaskGroupPlan {
+        if reviewing { return reading.paper.reviewPlan(reading.facet) }
         let current = onlyPage || asking
         let sections = current ? Set(reading.paper.chapters).subtracting(PaperParser.optionalSections) : chosen
         return TaskGroupPlan.make(asking ? .question : kind,for:reading.paper,
                                   sections:sections,onlyPage:current,brief:brief,question:question)
     }
     private var validQuestion: Bool {
-        !asking || (question.utf8.count <= 1200 && !question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+        reviewing || !asking || (question.utf8.count <= 1200 && !question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
     }
     var body: some View {
         let p = plan
         NavigationStack {
             Form {
-                if asking { conversation } else { options }
+                if reviewing {
+                    Section("この観点だけを検討") { Text(p.calls.first?.question ?? "対象なし") }
+                } else if asking { conversation } else { options }
                 if validQuestion && p.calls.isEmpty {
                     Text(asking ? "このページには送れる本文がありません。" :
                          kind == .translate ? "範囲内に未翻訳の本文がありません。" :

@@ -21,7 +21,7 @@ jobs:
       - name: Check parser and request safeguards
         run: |
           xcodebuild -version
-          swiftc Folio/Paper.swift Folio/Tasks.swift Tests/main.swift -o "$RUNNER_TEMP/test"
+          swiftc Folio/Paper.swift Folio/Tasks.swift Folio/Transport.swift Tests/main.swift -o "$RUNNER_TEMP/test"
           "$RUNNER_TEMP/test"
       - name: Build for physical iPhone without signing
         run: |
@@ -46,6 +46,9 @@ jobs:
           }
           capture library
           capture reading -folio-sample
+          capture figures -folio-sample -folio-visuals
+          capture listening -folio-sample -folio-listen
+          capture review -folio-sample -folio-review
           capture pdf -folio-sample -folio-pdf
           capture estimate -folio-import-check -folio-translate
           xcrun simctl ui "$device" appearance dark

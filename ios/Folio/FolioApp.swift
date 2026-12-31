@@ -123,7 +123,12 @@ struct LibraryScreen: View {
             .fullScreenCover(item:$shelf.selected,onDismiss:{ shelf.refresh() }) { paper in
                 ReaderScreen(paper:paper).tint(.ink)
             }
-            .fileImporter(isPresented:$importing,allowedContentTypes:[.pdf]) { result in
+            .onOpenURL { url in
+                if url.isFileURL && ["pdf","folio"].contains(url.pathExtension.lowercased()) {
+                    shelf.importPDF(url)
+                }
+            }
+            .fileImporter(isPresented:$importing,allowedContentTypes:[.pdf,.folioPaper]) { result in
                 switch result {
                 case .success(let url): shelf.importPDF(url)
                 case .failure(let error): shelf.error = error.localizedDescription
@@ -155,7 +160,7 @@ struct LibraryScreen: View {
     }
     private var addButton: some View {
         Button { importing = true } label: {
-            Label("PDFを読み込む",systemImage:"plus").font(.headline).frame(maxWidth:.infinity,minHeight:52)
+            Label("PDF・Folioを読み込む",systemImage:"plus").font(.headline).frame(maxWidth:.infinity,minHeight:52)
                 .foregroundStyle(Color(red:0.03,green:0.23,blue:0.23))
                 .background(Color(red:0.61,green:0.91,blue:0.82),in:RoundedRectangle(cornerRadius:15))
         }.buttonStyle(.plain)
@@ -165,7 +170,7 @@ struct LibraryScreen: View {
             Button { shelf.open(item.id) } label: {
                 VStack(alignment:.leading,spacing:12) {
                     HStack(spacing:8) {
-                        Label(item.sample ? "サンプル" : "PDF",systemImage:"doc.text")
+                        Label(item.sample ? "サンプル" : "論文",systemImage:"doc.text")
                         Text("\(item.count)ページ")
                         if item.stars > 0 { Label("\(item.stars)",systemImage:"bookmark.fill") }
                     }.font(.caption.weight(.medium)).foregroundStyle(Color.ink)

@@ -54,8 +54,22 @@ precondition(implicit.chapters == ["要旨","序論","付記"])
 precondition(implicit.passages.filter { $0.isReference && !$0.isHeading }.count == 3)
 let labels = PaperParser.parse(["Results\nThe plot is shown below.\n" + String(repeating:"label 123\n",count:15) + "Fig. 1 | Plot."],title:"Figure")
 precondition(!labels.passages.contains { $0.original.contains("label 123") } && labels.figures.count == 1)
+precondition(implicit.evidence.count == 6 && implicit.reviewPlan(1).calls.count == 1)
+precondition(implicit.script(.findings).isEmpty)
+let listen = PaperParser.parse(["Results\nWe saw 23 stars. The next site had 11.\nDiscussion\nThe counts differ.\nReferences\n1. Doe, A. (2020)."],title:"Test")
+precondition(listen.script(.findings).count == 3 && listen.script(.digest).count >= 3)
+precondition(!listen.script(.all).contains { $0.text.contains("Doe") })
 print("Folio core tests passed")
 for path in CommandLine.arguments.dropFirst() {
+    if path.hasSuffix(".folio") {
+        let data = try Data(contentsOf:URL(fileURLWithPath:path))
+        let (paper, ranges) = try FolioArchive.open(data)
+        precondition((try? FolioArchive.open(Data(data.dropLast()))) == nil)
+        precondition((try? FolioArchive.open(data + Data([0]))) == nil)
+        precondition(paper.evidence.count == 6 && !paper.script(.all).isEmpty)
+        print("Folio",paper.count,"pages",paper.translated,"translations",paper.extras?.visuals.count ?? 0,"visuals",ranges.count,"assets",paper.answers.count,"answers")
+        continue
+    }
     let body = try String(contentsOfFile:path,encoding:.utf8)
     let doc = PaperParser.parse(body.components(separatedBy:"\u{c}"),title:"fixture")
     let target = Set(doc.chapters).subtracting(PaperParser.optionalSections)

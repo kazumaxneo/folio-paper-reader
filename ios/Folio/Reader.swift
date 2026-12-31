@@ -2,7 +2,7 @@ import SwiftUI
 import PDFKit
 
 enum ReaderTool: String, Identifiable {
-    case index, settings, tasks, chat
+    case index, settings, tasks, chat, visuals, listen, review, notes, evaluate
     var id: String { rawValue }
 }
 
@@ -14,6 +14,8 @@ enum ReaderTool: String, Identifiable {
     @Published var running = false
     @Published var progress = ""
     @Published var stopping = false
+    var focusFigure: String?
+    var facet = 0
     let document: PDFDocument?
     init(_ paper: Paper) {
         self.paper = paper
@@ -23,6 +25,9 @@ enum ReaderTool: String, Identifiable {
         if ProcessInfo.processInfo.arguments.contains("-folio-pdf") { mode = .pdf }
         if ProcessInfo.processInfo.arguments.contains("-folio-translate") { panel = .tasks }
         if ProcessInfo.processInfo.arguments.contains("-folio-ask") { panel = .chat }
+        if ProcessInfo.processInfo.arguments.contains("-folio-visuals") { panel = .visuals }
+        if ProcessInfo.processInfo.arguments.contains("-folio-review") { panel = .review }
+        if ProcessInfo.processInfo.arguments.contains("-folio-listen") { panel = .listen }
         #endif
     }
     func save() {
@@ -69,7 +74,13 @@ enum ReaderTool: String, Identifiable {
                         mode = .bullets
                     case .question:
                         paper.answers.append(Answer(page:plan.page,question:part.calls[0].question,text:results[0]))
-                        panel = .chat
+                        if part.index >= 0 {
+                            var study = paper.extras ?? StudyData()
+                            study.review = paper.evidence
+                            if study.review.indices.contains(part.index) { study.review[part.index].analysis = results[0] }
+                            paper.extras = study
+                            panel = .review
+                        } else { panel = .chat }
                     }
                     save()
                     if error != nil || stopping { return }
@@ -96,6 +107,12 @@ struct ReaderScreen: View {
                 Picker("表示", selection:$reading.mode) {
                     ForEach(ReadingMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
                 }.pickerStyle(.segmented).padding(.horizontal,14).padding(.bottom,12)
+                HStack(spacing:0) {
+                    tool(.visuals,"図を読む","photo.on.rectangle")
+                    tool(.listen,"聞く","headphones")
+                    tool(.review,"批判的に読む","scale.3d")
+                    tool(.notes,"メモ","note.text")
+                }.padding(.horizontal,12).padding(.top,-8)
                 ProgressView(value:Double(reading.paper.page),total:Double(reading.paper.count)).tint(.ink)
                 if reading.mode == .pdf {
                     if let document = reading.document {
@@ -147,12 +164,23 @@ struct ReaderScreen: View {
                     case .settings: SettingsScreen()
                     case .tasks: ActionScreen(reading:reading, asking:false)
                     case .chat: ActionScreen(reading:reading, asking:true)
+                    case .visuals: VisualReader(reading:reading)
+                    case .listen: ListeningView(reading:reading)
+                    case .review: EvidenceView(reading:reading)
+                    case .evaluate: ActionScreen(reading:reading, asking:true,reviewing:true)
+                    case .notes: StudyNotes(reading:reading)
                     }
                 }
                 .alert("処理を確認",isPresented:Binding(get:{reading.error != nil},set:{ if !$0 {reading.error = nil} })) {
                     Button("閉じる",role:.cancel) {}
                 } message:{Text(reading.error ?? "")}
         }.interactiveDismissDisabled(reading.running)
+    }
+    private func tool(_ type: ReaderTool, _ name: String, _ icon: String) -> some View {
+        Button { reading.panel = type } label: {
+            Label(name,systemImage:icon).font(.caption.weight(.semibold)).lineLimit(1)
+                .minimumScaleFactor(0.75).frame(maxWidth:.infinity,minHeight:44)
+        }
     }
     private var bottomBar: some View {
         HStack(spacing:12) {
@@ -226,12 +254,20 @@ private struct PassageView: View {
                     if p.translation.isEmpty { tag("未翻訳") } else { bodyText(p.translation) }
                 } else if mode == .bullets && !p.outline.isEmpty {
                     bodyText(p.outline)
+                    if let brief = p.brief, !brief.isEmpty {
+                        DisclosureGroup("短く整理した版") { bodyText(brief) }
+                    }
+                } else if mode == .bullets, let original = p.sourceOutline, !original.isEmpty {
+                    bodyText(original)
                 } else {
                     if p.translation.isEmpty { tag("未翻訳 · 原文を表示"); source }
                     else {
                         if mode == .bullets { tag("未整理 · 訳文を表示") }
                         bodyText(p.translation)
                     }
+                }
+                if mode == .bullets && !p.outline.isEmpty, let original = p.sourceOutline, !original.isEmpty {
+                    DisclosureGroup("原文の箇条書き") { bodyText(original) }
                 }
                 if p.endPage > p.page { tag(p.pageLabel) }
             }.frame(maxWidth:.infinity,alignment:.leading).textSelection(.enabled)
