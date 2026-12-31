@@ -142,7 +142,7 @@ if(unitWarning(request.picked,answer))addText('note','単位を確認してく�
 foot.innerHTML='参照候補 '+pages.map(n=>cite(n)).join(' ')+'<button class="keep">@bookmark@ メモに保存</button>'
 const sel=request.picked,idx=request.anchor
 foot.lastChild.onclick=function(){if(this.disabled)return;notes.unshift({sel,q,answer,pages,idx,model:answeredBy});store('notes.'+idKey(),notes);this.textContent='保存済み';this.disabled=true;inlineNotes()}
-const alternatives=installedModels.filter(id=>id!==used)
+const alternatives=installedModels.filter(id=>id!==used&&!translationOnly(id))
 if(alternatives.length){
  const block=document.createElement('div')
  block.className='compareReply'

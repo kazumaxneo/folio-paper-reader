@@ -10,6 +10,9 @@ const idKey=()=>custom?'user.'+custom.id:'home'
 const dark=matchMedia('(prefers-color-scheme:dark)')
 function apply(){
 document.body.dataset.d=pref.auto&&dark.matches?2:pref.d
+const night=[2,5,9,10,11].includes(+document.body.dataset.d)
+$('setupTheme').setAttribute('aria-pressed',night)
+$('setupTheme').title=night?'ライトモードに切り替える':'ダークモードに切り替える'
 document.body.dataset.font=pref.font
 document.querySelectorAll('[data-quick-design]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.quickDesign===document.body.dataset.d))
 for(const [prop,value] of Object.entries({'--size':pref.size+'px','--lh':pref.lh,'--measure':pref.width+'px'}))document.body.style.setProperty(prop,value)
@@ -45,7 +48,7 @@ if(custom||outline.enabled())html+='<button type="button" class="paraMore" title
 return biblio.compose(r,html+notice)
 }
 function paragraphMenu(i,button){
- const r=rows[i],a=outline.enabled()?outline.items(i,mode===2):null
+ const r=rows[i],a=outline.enabled()?outline.visibleItems(i,mode===2):null
  const pop=document.createElement('div')
  pop.className='paraMenu'
  pop.setAttribute('popover','auto')
@@ -56,7 +59,7 @@ function paragraphMenu(i,button){
  action('原文PDFを開く','sourcePage('+r.p+')')+
    '<details><summary>原文を読む</summary><p>'+scholar.inline(readable.text(r))+'</p></details>'+
  (a?.simple?action('この段落をAIで階層化し直す','outline.retry('+i+')'):'')+
- (a?'<details><summary>整形前の本文</summary><p>'+esc(mode===2?readable.text(r):r.j||r.e)+'</p><small>'+(a.simple?'本文順':'AI見出し')+' · '+a.lines.length+'文 · '+esc(a.model)+'</small></details>':'')+
+ (a?'<details><summary>整形前の本文</summary><p>'+esc(mode===2?readable.text(r):r.j||r.e)+'</p><small>'+(a.brief?'短めの箇条書き':a.simple?'本文順':'AI見出し')+' · '+a.lines.length+'文 · '+esc(a.model)+'</small></details>':'')+
  (custom&&r.e?(r.j?action('訳文を編集','imp.edit('+i+')'):'')+action(r.j?'再翻訳':'この段落を翻訳','translateRow('+i+')'):'')+
  (custom?imp.historyHTML(r,i)+'<small>'+esc((r.edited?'編集済み　':'')+(r.flag||''))+'</small>':'')
  pop.querySelector('.translationBy button')?.addEventListener('click',()=>pop.hidePopover(),true)

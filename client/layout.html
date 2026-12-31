@@ -20,7 +20,7 @@
 <div class="group"><button class="square" onclick="stylePanel()" title="書体と配色">Aa</button><button id="save" class="square" title="しおりを挟む" onclick="mark()">@bookmark@</button><button class="square full" onclick="focusMode()" id="focus" title="集中モード" aria-pressed="false">@maximize@</button><span class="vline"></span><button id="aiOpen" onclick="showDesk()">@sparkles@<span>AIに質問</span></button><button id="toggleRight" class="square" onclick="toggleDesk()" title="AIパネルを表示" aria-controls="desk" aria-expanded="false">@panel-right@</button></div>
 </header>
 <article id="page"></article><div id="sheetView" hidden></div></main>
-<dialog id="modal"><div class="row dialogHead"><h3 id="heading"></h3><button class="square" onclick="modal.close()" title="閉じる">@x@</button></div><div class="body" id="content"></div></dialog>
+<dialog id="modal"><div class="row dialogHead"><h3 id="heading"></h3><button type="button" class="square" id="setupTheme" aria-label="ダークモード" aria-pressed="false" title="ダークモード">@moon@@sun@</button><button class="square" onclick="modal.close()" title="閉じる">@x@</button></div><div class="body" id="content"></div></dialog>
 <input type="file" accept=".pdf,application/pdf" hidden id="pickPDF">
 <div id="selection" hidden>
 <button onclick="begin(5)" title="右クリックまたは Alt＋Enter でも質問できます" aria-keyshortcuts="Alt+Enter">@sparkles@ これはどういうこと？</button><button onclick="begin(0)">詳しく解説</button><button onclick="begin(1)">やさしく</button><button onclick="begin(2)">翻訳</button><button onclick="begin(4)">関係を整理</button><button onclick="paintSelection()">@image@ 図解を作成</button><button onclick="begin(3)">批判的に読む</button><button onclick="begin(-2)">原文</button><button onclick="begin(-1)">@message-circle@ 質問</button></div>

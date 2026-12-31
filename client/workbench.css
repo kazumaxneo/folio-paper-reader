@@ -40,6 +40,13 @@
 .toolSwap{color:var(--ac);width:26px;height:44px;display:grid;place-items:center;flex:none}
 .toolSwap svg{width:17px}
 .toolsBottom{gap:7px 20px;flex-wrap:wrap;margin-top:11px;color:var(--sub);font-size:12.5px}
+.obVariants{display:inline-flex;align-items:stretch;gap:3px;padding:3px;background:var(--bar);border:1px solid var(--line);border-radius:10px}
+.obVariants button{display:flex;align-items:center;justify-content:center;gap:5px;padding:4px 12px;min-height:30px;font:570 13px/1.4 var(--sans);border-radius:7px;color:var(--sub)}
+.obVariants button[aria-pressed=true]{color:var(--ac);background:var(--bg);box-shadow:0 0 0 1px var(--line),0 1px 4px #102f2215;font-weight:680}
+.obVariants svg{width:15px;height:15px}
+.obReduction{color:var(--ac);font-weight:650}
+@media(pointer:coarse){.obVariants button{min-height:42px}}
+@container settings (max-width:510px){.obVariants{flex-basis:100%}.obVariants button{flex:1}}
 .toolCheck{gap:7px;cursor:pointer;min-height:27px}
 .toolCheck input{width:15px;height:15px;accent-color:var(--ac);margin:0}
 .toolsBottom select.toolMini,.toolsBottom .toolSelect select{font-size:12.5px;max-width:100%;height:30px;width:auto;padding:0 6px;border-radius:7px;background:var(--bar);color:var(--ink)}

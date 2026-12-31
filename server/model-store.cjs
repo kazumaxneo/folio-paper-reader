@@ -6,17 +6,8 @@ const {execFile}=require('node:child_process')
 const run=require('node:util').promisify(execFile)
 const {pipeline}=require('node:stream/promises')
 const MiB=1024*1024
-// Exact, pinned artifacts only. The UI cannot specify a URL, local path or hash.
-const catalog=Object.freeze({
-  local:{name:'Qwen3 4B',file:'qwen.gguf',min:5120,size:2497280256,
-    sha:'7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5',
-    source:'Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf'},
-  sci:{name:'sci-llm-jp 8B',file:'sci.gguf',min:8192,size:5304891616,
-    sha:'cc45c691216fa8e1356315775191eb6be9e1ccb0bca497df9f1302b722ecc959',
-    source:'T0MANnn/sci-llm-jp-4-8b-thinking-imatrix-GGUF/resolve/87ba04dc0478488a936a8233ad8e0f476f608a22/sci-llm-jp-4-8b-thinking-imatrix-Q4_K_M.gguf'},
-  bio:{name:'Bio-posttrain 4B',file:'bio.gguf',min:5120,size:2497288736,
-    sha:'706ff2add8393eb4c913fa4714a0d922849dfc67a17755801aacca65c3cdef76'}
-})
+const catalog=require('./model-catalog.cjs')
+const folders=require('./model-folder.cjs')
 const files=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([k,v])=>[k,v.file])))
 const options={windowsHide:true,timeout:4000,maxBuffer:32768}
 const valid=n=>Number.isSafeInteger(n)&&n>0&&n<=1024*1024
@@ -75,27 +66,63 @@ async function detect(){
   // A model must fit a single device. Never add the memory of multiple cards.
   return cards.sort((a,b)=>b.total-a.total)[0]||null
 }
-async function requestFile(source,signal){
-  let url=new URL('https://huggingface.co/'+source)
+async function requestFile(source,signal,kind){
+  const engine=kind==='engine'
+  let url=new URL(engine?source:'https://huggingface.co/'+source)
   for(let i=0;i<5;i++){
-    if(url.protocol!=='https:'||url.username||url.password||url.port||!/(^|\.)(huggingface\.co|hf\.co)$/.test(url.hostname))break
+    const trusted=engine?['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'].includes(url.hostname):
+      /(^|\.)(huggingface\.co|hf\.co)$/.test(url.hostname)
+    if(!trusted||url.protocol!=='https:'||url.username||url.password||url.port)break
     const response=await fetch(url,{redirect:'manual',signal,headers:{'Accept-Encoding':'identity'}})
     if(response.status===200&&response.body)return response
     await response.body?.cancel()
     if(![301,302,303,307,308].includes(response.status)||!response.headers.has('location'))break
     url=new URL(response.headers.get('location'),url)
   }
-  throw Error('配布元からファイルを取得できません。')
+  throw Error((engine?'GitHub':'Hugging Face')+' からファイルを取得できません。')
 }
-function manager(engine,engineReady,probe=detect){
+async function receive(entry,tmp,signal,progress,phase){
+  const ctl=new AbortController()
+  const combined=AbortSignal.any([signal,ctl.signal])
+  let timer
+  function pulse(){clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),90000)}
+  try{
+    combined.throwIfAborted()
+    progress({phase,bytes:0,total:entry.size})
+    pulse()
+    const res=await requestFile(entry.source,combined,phase)
+    const length=res.headers.get('content-length')
+    if(length&&Number(length)!==entry.size){await res.body.cancel();throw Error('ファイルサイズが一致しません。')}
+    let bytes=0,last=0
+    const hash=createHash('sha256')
+    const target=fs.createWriteStream(tmp,{flags:'wx',mode:0o600})
+    await pipeline(res.body,async function*(stream){
+      for await(const chunk of stream){
+        bytes+=chunk.length
+        if(bytes>entry.size)throw Error('受信サイズが上限を超えました。')
+        hash.update(chunk)
+        if(Date.now()-last>200){last=Date.now();pulse();progress({phase,bytes,total:entry.size})}
+        yield chunk
+      }
+    },target,{signal:combined})
+    if(bytes!==entry.size||hash.digest('hex')!==entry.sha)throw Error('ファイルの照合に失敗しました。再試行してください。')
+  }finally{clearTimeout(timer)}
+}
+function manager(engine,engineReady,probe=detect,{runtime,activate,current,unload,desktop=folders}={}){
   const config=path.join(engine,'.folio-vram.json')
+  const folder=folders.location(engine)
   const checked=new Map()
   let active=null
+  function modelPath(id){
+    if(!folder.dir||typeof id!=='string'||!Object.hasOwn(files,id))throw Error('保存先とモデルを確認してください。')
+    return path.join(folder.dir,files[id])
+  }
   function key(id){
     if(typeof id!=='string'||!Object.hasOwn(files,id))return ''
     try{
-      const s=fs.lstatSync(path.join(engine,files[id]),{bigint:true})
-      return s.isFile()&&s.size===BigInt(catalog[id].size)?[s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):''
+      const file=modelPath(id)
+      const s=fs.lstatSync(file,{bigint:true})
+      return s.isFile()&&s.size===BigInt(catalog[id].size)?[file,s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):''
     }catch{return ''}
   }
   function ready(id){
@@ -111,7 +138,7 @@ function manager(engine,engineReady,probe=detect){
     entry.promise=(async()=>{
       try{
         const hash=createHash('sha256')
-        for await(const chunk of fs.createReadStream(path.join(engine,files[id]),{highWaterMark:2*MiB}))hash.update(chunk)
+        for await(const chunk of fs.createReadStream(modelPath(id),{highWaterMark:2*MiB}))hash.update(chunk)
         entry.ok=hash.digest('hex')===catalog[id].sha&&tag===key(id)
         return entry.ok
       }catch{if(checked.get(id)===entry)checked.delete(id);return false}
@@ -120,8 +147,10 @@ function manager(engine,engineReady,probe=detect){
     return entry.promise
   }
   async function list(){
+    const start=folder.dir
     const ids=Object.keys(files)
     const ok=await Promise.all(ids.map(verify))
+    if(start!==folder.dir)return list()
     return ids.filter((id,i)=>ok[i])
   }
   function limit(card){
@@ -132,17 +161,20 @@ function manager(engine,engineReady,probe=detect){
     }catch(e){return e.code==='ENOENT'?card.total:0}
   }
   async function info(){
+    const start=folder.dir
     const [card,have]=await Promise.all([probe(),list()])
+    if(start!==folder.dir)return info()
+    const location=folder.state()
     const cap=limit(card)
     const models=[]
     for(const [id,item] of Object.entries(catalog)){
-      const {name,size,min}=item,installed=have.includes(id)
+      const {name,size,min,description,translationOnly=false}=item,installed=have.includes(id)
       if(!item.source&&!installed)continue
-      const conflict=!installed&&fs.existsSync(path.join(engine,item.file))
+      const conflict=!installed&&location.available&&fs.existsSync(modelPath(id))
       const reason=installed?'':conflict?'既存ファイルが指定版と異なります':!cap?'GPUメモリを確認できません':cap<min?'GPUメモリの上限を超えます':''
-      models.push({id,name,size,min,installed,reason,canDownload:!!item.source&&!installed&&!reason})
+      models.push({id,name,size,min,description,translationOnly,installed,file:item.file,reason,canDownload:location.available&&!!item.source&&!installed&&!reason})
     }
-    return {device:card?.name||'',total:card?.total||0,limit:cap,engineReady:!!engineReady(),models,downloading:active?.id||''}
+    return {folder:location,device:card?.name||'',total:card?.total||0,limit:cap,runtime:runtime?.spec||null,engineReady:!!engineReady(),models,active:current?.()||null,downloading:active?.id||''}
   }
   async function setLimit(mib){
     const card=await probe()
@@ -156,52 +188,89 @@ function manager(engine,engineReady,probe=detect){
     }finally{try{fs.unlinkSync(tmp)}catch{}}
   }
   async function download(id,signal,progress){
-    if(typeof id!=='string'||!Object.hasOwn(files,id)||!catalog[id].source)throw Error('対象外のモデルです。')
-    if(active)throw Error('別のダウンロードが進行中です。')
-    const entry=catalog[id],dst=path.join(engine,entry.file)
+    const dir=folder.ensure()
+    const entry=catalog[id],dst=modelPath(id)
     const tmp=dst+'.'+randomUUID()+'.part'
-    const ctl=new AbortController()
-    const combined=AbortSignal.any([signal,ctl.signal])
-    active={id,ctl}
-    let timer
-    function pulse(){clearTimeout(timer);timer=setTimeout(()=>ctl.abort(),90000)}
     try{
+      if(!entry.source)throw Error('対象外のモデルです。')
       if(limit(await probe())<entry.min)throw Error('GPUメモリの上限を確認してください。')
       if(fs.existsSync(dst))throw Error('同名のモデルがあるため上書きしません。')
-      fs.mkdirSync(engine,{recursive:true})
-      const disk=await fs.promises.statfs(engine)
+      const disk=await fs.promises.statfs(dir)
       if(disk.bavail*disk.bsize<entry.size+128*MiB)throw Error('保存先の空き容量が不足しています。')
-      combined.throwIfAborted()
-      pulse()
-      const res=await requestFile(entry.source,combined)
-      const length=res.headers.get('content-length')
-      if(length&&Number(length)!==entry.size){await res.body.cancel();throw Error('ファイルサイズが一致しません。')}
-      let bytes=0,last=0
-      const hash=createHash('sha256')
-      const target=fs.createWriteStream(tmp,{flags:'wx',mode:0o600})
-      await pipeline(res.body,async function*(stream){
-        for await(const chunk of stream){
-          bytes+=chunk.length
-          if(bytes>entry.size)throw Error('受信サイズが上限を超えました。')
-          hash.update(chunk)
-          if(Date.now()-last>200){last=Date.now();pulse();progress(bytes,entry.size)}
-          yield chunk
-        }
-      },target,{signal:combined})
-      if(bytes!==entry.size||hash.digest('hex')!==entry.sha)throw Error('モデルの照合に失敗しました。')
+      await receive(entry,tmp,signal,progress,'model')
       if(limit(await probe())<entry.min)throw Error('GPUメモリの上限が変更されました。')
-      combined.throwIfAborted()
-      // Atomic creation, including when another process installed the model first.
-      fs.linkSync(tmp,dst)
+      signal.throwIfAborted()
+      try{fs.linkSync(tmp,dst)}
+      catch(e){
+        // Removable volumes such as exFAT do not implement hard links.
+        if(!['ENOSYS','ENOTSUP','EOPNOTSUPP','EPERM','EINVAL'].includes(e.code))throw e
+        await fs.promises.copyFile(tmp,dst,fs.constants.COPYFILE_EXCL)
+      }
       fs.unlinkSync(tmp)
       checked.set(id,{key:key(id),ok:true,promise:Promise.resolve(true)})
-    }finally{
-      clearTimeout(timer)
-      try{fs.unlinkSync(tmp)}catch{}
-      active=null
-    }
+    }finally{try{fs.unlinkSync(tmp)}catch{}}
   }
-  async function route(req,res,sameOrigin){
+  async function prepare({id,installModel,installEngine},signal,progress){
+    if(typeof id!=='string'||!Object.hasOwn(files,id))throw Error('対象外のモデルです。')
+    if(active)throw Error('別のモデルを準備中です。')
+    const ctrl=new AbortController()
+    const combined=AbortSignal.any([signal,ctrl.signal])
+    active={id,ctl:ctrl}
+    try{
+      combined.throwIfAborted()
+      if(installModel===undefined){
+        await download(id,combined,progress)
+        return {}
+      }
+      const installed=await verify(id)
+      if(!installed&&(!installModel||!catalog[id].source))throw Error('モデルをダウンロードしてください。')
+      if(!installed)folder.ensure()
+      if(!installed&&limit(await probe())<catalog[id].min)throw Error('GPUメモリの上限を確認してください。')
+      if(!engineReady()){
+        if(!installEngine||!runtime?.spec)throw Error('ローカルモデルの設定から実行エンジンを導入してください。')
+        await runtime.install(receive,combined,progress)
+      }
+      if(!installed)await download(id,combined,progress)
+      combined.throwIfAborted()
+      progress({phase:'activate'})
+      return await activate(id,combined)
+    }finally{active=null}
+  }
+  async function folderAction(data,res,locked,send){
+    const {op,reveal}=data
+    if(op==='open'||typeof reveal==='string'){
+      if(reveal!==undefined&&!ready(reveal))return send(400,{error:'モデルを再確認してください。'})
+      const dir=folder.ensure()
+      await desktop.open(dir,reveal===undefined?undefined:modelPath(reveal))
+      return send(200,{})
+    }
+    if(!['choose','default','release'].includes(op))return send(400,{error:'保存先の操作を確認してください。'})
+    if(active||locked())return send(409,{error:'モデルの処理が終わってから変更してください。'})
+    const ctl=new AbortController()
+    res.once('close',()=>ctl.abort())
+    active={ctl}
+    try{
+      if(op==='release'){await unload?.();return send(200,{released:true})}
+      let next=folder.home
+      fs.mkdirSync(folder.home,{recursive:true})
+      if(op==='choose'){
+        const selected=await desktop.choose(folder.state().available?folder.dir:folder.home,ctl.signal)
+        if(!selected)return send(200,{changed:false})
+        if(!path.isAbsolute(selected))throw Error('フォルダを選択してください。')
+        next=fs.realpathSync(selected)
+        if(!fs.statSync(next).isDirectory())throw Error('フォルダを選択してください。')
+        if(next===fs.realpathSync(folder.home))next=folder.home
+      }
+      if(next===folder.dir)return send(200,{changed:false})
+      ctl.signal.throwIfAborted()
+      await unload?.()
+      ctl.signal.throwIfAborted()
+      folder.set(next)
+      checked.clear()
+      return send(200,{changed:true})
+    }finally{active=null}
+  }
+  async function route(req,res,sameOrigin,locked=()=>false){
     const send=(s,x)=>{if(!res.destroyed){res.statusCode=s;res.end(JSON.stringify(x))}}
     res.setHeader('Content-Type','application/json; charset=utf-8')
     try{
@@ -210,20 +279,25 @@ function manager(engine,engineReady,probe=detect){
       let raw=''
       for await(const chunk of req){raw+=chunk;if(raw.length>128)return send(413,{error:'入力が長すぎます。'})}
       const data=JSON.parse(raw)
-      if(!data||Object.keys(data).length!==1)return send(400,{error:'設定を確認してください。'})
+      const preparing=req.url==='/models/prepare'
+      if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length!==(preparing?3:1))return send(400,{error:'設定を確認してください。'})
       if(req.url==='/models/limit'){await setLimit(data.mib);return send(200,await info())}
-      if(req.url!=='/models/download')return send(404,{})
+      if(req.url==='/models/folder')return await folderAction(data,res,locked,send)
+      if(!preparing&&req.url!=='/models/download')return send(404,{})
+      if(locked())return send(409,{error:'ローカルモデルを使用中です。処理が終わってから切り替えてください。'})
+      if(preparing&&(typeof data.installModel!=='boolean'||typeof data.installEngine!=='boolean'))return send(400,{error:'導入設定を確認してください。'})
       const ctrl=new AbortController()
       res.once('close',()=>ctrl.abort())
       if(res.destroyed)return
       res.setHeader('Content-Type','application/x-ndjson; charset=utf-8')
-      await download(data.id,ctrl.signal,(bytes,total)=>{if(!res.destroyed)res.write(JSON.stringify({bytes,total})+'\n')})
-      send(200,{done:true})
+      const status=await prepare(data,ctrl.signal,event=>{if(!res.destroyed)res.write(JSON.stringify(event)+'\n')})
+      send(200,{done:true,...status})
     }catch(e){
+      if(req.url==='/models/folder')return send(400,{error:'保存先を操作できません。フォルダの接続とアクセス権を確認してください。'})
       const safe=e.code||e instanceof SyntaxError||e instanceof TypeError?'ダウンロード先の権限・空き容量とネットワークを確認してください。':e.message
       send(res.headersSent?200:400,{error:safe})
     }
   }
-  return {files,ready,verify,list,limit,info,route,stop:()=>active?.ctl.abort(),busy:()=>!!active}
+  return {files,modelPath,ready,verify,list,limit,info,route,stop:()=>active?.ctl.abort(),busy:()=>!!active}
 }
 module.exports={manager,detect}

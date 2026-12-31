@@ -2,6 +2,7 @@
 // offsets in the original PDF text stream with whitespace removed (see scholar).
 const tables=(()=>{
  let byPage,removed,owners,all
+ const fragments=new WeakMap()
  function reset(){byPage=new Map();removed=new WeakMap();owners=new Map();all=new Map()}
  reset()
  function inspect(p,pg,items){
@@ -65,6 +66,9 @@ const tables=(()=>{
      if(idx<0)continue
      const key='tbl'+p+'_'+j,title='表 '+match[1]
      const f={key,p,title,i:idx,front,table:true,body:parts.slice(j,last+1).map(v=>v.s).join(' ').slice(0,4000),rect:{x:x-3,y:y-2,r:r+3,b:b+4,rotation:angle}}
+     // Keep PDF coordinates for in-place reading. Never pass these to the
+     // illustration endpoint or flatten them into the translated paragraphs.
+     fragments.set(f,parts.slice(j,last+1).map(el=>({...rect(el),s:el.s})))
      all.set(key,f)
      if(!byPage.has(p))byPage.set(p,[])
      if(!owners.has(idx))owners.set(idx,[])
@@ -92,5 +96,5 @@ const tables=(()=>{
    btn.setAttribute('aria-pressed',String(on))
    btn.textContent=on?'夜間表示':'原色で表示'
  }
- return {reset,inspect,text,at,html,invert,has:r=>removed.has(r),page:p=>byPage.get(p)||[],lookup:k=>all.get(k),list:()=>[...all.values()]}
+ return {reset,inspect,text,at,html,invert,cells:key=>fragments.get(all.get(key))||[],has:r=>removed.has(r),page:p=>byPage.get(p)||[],lookup:k=>all.get(k),list:()=>[...all.values()]}
 })()

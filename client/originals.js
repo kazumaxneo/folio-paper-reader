@@ -183,7 +183,7 @@ const originals=(()=>{
      el.innerHTML='<div class="originalLabel"><b>@image@ '+esc(name)+'　'+(image.whole?'原文ページ':'原図')+'</b><button onclick="'+open+'">PDF　p. '+n+' @arrow-up-right@</button></div>'+magnifier.shell(img)
      if(table){el.querySelector('.originalLabel b').textContent=name+'　原表';el.querySelector('.originalLabel b').insertAdjacentHTML('afterend','<button class="paperColor" aria-pressed="false" onclick="tables.invert(this)">原色で表示</button>')}
      const f=artSlots.get(k)
-     if(f?.n&&!table)el.querySelector('.originalLabel b').insertAdjacentHTML('afterend',figureReader.button(k,f.title))
+     if(f?.n||table)el.querySelector('.originalLabel b').insertAdjacentHTML('afterend',figureReader.button(k,name))
      if(f?.captionPage&&f.captionPage!==n)el.querySelector('.originalLabel b').insertAdjacentHTML('afterend','<button onclick="jump('+f.i+')">説明文 p. '+f.captionPage+'</button>')
      el.dataset.ready='yes'
    }catch{

@@ -20,7 +20,7 @@ TARGETS = {
     'macOS-arm64': ('darwin-arm64', '3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b'),
     'macOS-x64': ('darwin-x64', 'c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741'),
 }
-SERVER = ('budget', 'codex', 'delivery', 'dictation', 'local-runner', 'model-store', 'ocr',
+SERVER = ('budget', 'codex', 'concise', 'delivery', 'dictation', 'llama-runtime', 'local-runner', 'model-catalog', 'model-folder', 'model-store', 'ocr',
           'paper-url', 'pricing', 'reading-edition', 'service', 'shelf', 'tutor')
 
 

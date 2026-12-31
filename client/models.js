@@ -1,10 +1,12 @@
 const gpuChoices=[]
+const translationOnly=id=>!!localCatalog.find(m=>m.id===id)?.translationOnly
 function batchLimit(id=chosenModel){
+ if(translationOnly(id))return 1
  const n=get('folio.batch.'+id,5)
  return [1,3,5].includes(n)?n:5
 }
 const isGPUModel=id=>gpuChoices.some(([key])=>key===id)
-const localChoices=[['local','Qwen3 4B'],['sci','sci-llm-jp 8B'],['bio','Bio-posttrain 4B'],...gpuChoices]
+const localChoices=[...localCatalog.map(({id,name})=>[id,name]),...gpuChoices]
 const apiChoices=[['gpt-6-luna','GPT-6 Luna'],['gpt-6.1-terra','GPT-6.1 Terra'],['gpt-6.2-sol','GPT-6.2 Sol'],['gpt-6.3-astra','GPT-6.3 Astra'],['gpt-5.4-mini','GPT-5.4 mini']]
 let codexState='checking',codexModels=[],codexPref=get('folio.codexPrefs',{})
 const effortLabels={none:'なし',minimal:'最小',low:'低',medium:'標準',high:'高',xhigh:'非常に高い',max:'最大',ultra:'ウルトラ'}
@@ -20,9 +22,9 @@ const currentModelTitle=()=>isLocalModel()&&!installedModels.includes(chosenMode
 const reservedModel=id=>/^(?:other|local|sci|bio|gpu|qwen(?:3)?)(?:$|[.\s:_-])/i.test(id)
 let questionOverride=null
 const defaultCodex=()=>codexPref
-const questionChoice=()=>questionOverride?.id||chosenModel
+const questionChoice=()=>questionOverride?.id||(translationOnly(chosenModel)?'':chosenModel)
 const questionParams=()=>questionOverride?.params||modelParams()
-const questionTitle=()=>questionOverride?.title||currentModelTitle()
+const questionTitle=()=>questionOverride?.title||(translationOnly(chosenModel)?'質問モデルを選択':currentModelTitle())
 function modelParams(){
   if(!chosenModel)throw Error('モデルを選択してください。')
   // The local endpoints never need credentials, even after using a cloud model.
@@ -62,12 +64,14 @@ function keyProblem(s){
   return ''
 }
 async function allowModel(task){
+  if(modelSetup.busy()){modelSetup.open();return false}
   if(task==='ask'){
     const id=questionChoice()
     if(isLocalModel(id)?installedModels.includes(id):id==='codex'||questionParams().apiKey||envKey)return true
     modelSettings(null,true);return false
   }
   if(isLocalModel()){
+    if(task==='outline'&&translationOnly(chosenModel)){modelSettings();return false}
     if(installedModels.includes(chosenModel))return true
     modelSettings()
     return false
@@ -77,23 +81,25 @@ async function allowModel(task){
   return true
 }
 function modelSettings(afterApply,askOnly=false){
+  const generalOnly=askOnly||outline.enabled()
   const saved=askOnly&&questionOverride
   const selectedPref=saved?.id==='codex'?saved.params:codexPref
   const existingKey=askOnly?(saved?saved.params.apiKey||'':apiSessionKey):apiSessionKey
   if(offline)return
   popup(askOnly?'質問用モデル':'AIモデル','<div class="modelForm modelSettings">'+
-    (askOnly?'<button id="followDoc" class="smallAction">翻訳モデルに合わせる</button>':'')+
-    '<label>'+(askOnly?'質問に使うモデル':'翻訳・箇条書きのモデル')+'<select id="modelPick" aria-describedby="scope"></select></label>'+
+    (askOnly&&!translationOnly(chosenModel)?'<button id="followDoc" class="smallAction">翻訳モデルに合わせる</button>':'')+
+    '<label>'+(askOnly?'質問に使うモデル':generalOnly?'箇条書きに使うモデル':'翻訳モデル')+'<select id="modelPick" aria-describedby="scope"></select></label>'+
     (askOnly?'':'<label>一度に翻訳する区分数<select id="batchSize"><option value="5">最大5区分</option><option value="3">最大3区分</option><option value="1">1区分ずつ</option></select></label>')+
     '<div id="codexFields" hidden><label>Codex モデル<select id="cxModel"></select></label><label>推論レベル<select id="cxEffort"></select></label></div>'+
     '<div id="scope" aria-live="polite"></div>'+
     '<div id="cloudFields" hidden><label>OpenAI API キー<input type="password" id="sessionKey" autocomplete="off" spellcheck="false" maxlength="512"></label>'+
     '<div class="tiny" id="keyHelp"></div>'+credits.banner()+'</div>'+
-    '<ul class="toolNotices" id="modelHelp"></ul><button id="modelDownloadLink" onclick="modelSetup.open()">@download@ ローカルモデルの設定</button>'+
+    '<ul class="toolNotices" id="modelHelp"></ul><div id="modelFolder" hidden></div><button id="modelDownloadLink">@download@ ローカルモデルの設定</button>'+
     '<div id="modelProblem" role="alert"></div>'+
     '<div class="row"><button id="forgetKey" class="smallAction" hidden>入力したキーを消してローカルに戻す</button><button class="primary" id="applyModel">適用</button></div></div>')
   const pick=$('modelPick'),field=$('sessionKey'),msg=$('modelProblem'),scope=$('scope')
   const applyButton=$('applyModel')
+  $('modelDownloadLink').onclick=()=>modelSetup.open({askOnly,generalOnly,afterApply})
   const cm=$('cxModel'),ce=$('cxEffort')
   function levels(preferred){
     const entry=codexModels.find(m=>m.id===cm.value)
@@ -117,8 +123,9 @@ function modelSettings(afterApply,askOnly=false){
       if(codexState!=='ready')hints.push(({checking:'ログイン確認中…',login:'Codex で ChatGPT にログインしてください。',missing:'Codex CLI が必要です。'})[codexState]||'ログインを確認してください。')
       else if(!codexModels.length)hints.push('モデルは自動選択')
     }else if(local){
-      scope.innerHTML=available?'<b>@shield-check@ この端末で処理<span>APIキー不要</span></b>':'<b>ローカルモデルが見つかりません。</b>'
-      if(id==='bio')hints.push('実験用モデル · 翻訳精度に注意')
+      scope.innerHTML=available?'<b>@shield-check@ この端末で処理<span>'+(translationOnly(id)?'翻訳専用':'APIキー不要')+'</span></b>':'<b>下の「ローカルモデルの設定」から導入できます。</b>'
+      if(available)hints.push(localCatalog.find(m=>m.id===id).description)
+      if(generalOnly&&translationOnly(chosenModel))hints.push('質問・箇条書きには汎用モデルを選択してください。')
     }else{
       scope.innerHTML='<b>@cloud@ OpenAI API<span>付与クレジット</span></b>'
       hints.push(sent,credits.rateLabel(id),'利用上限は再読み込みでリセット')
@@ -127,6 +134,7 @@ function modelSettings(afterApply,askOnly=false){
     $('modelHelp').innerHTML=hints.map(t=>'<li>'+esc(t)+'</li>').join('')
     applyButton.textContent=id==='codex'?'Codex を使う':local?'適用':'API 予算を確認して使う'
     applyButton.disabled=id==='codex'?codexState!=='ready':local&&!available
+    modelSetup.drawFolder()
     msg.textContent=''
   }
   function options(){
@@ -135,28 +143,35 @@ function modelSettings(afterApply,askOnly=false){
     for(const m of codexModels)cm.add(new Option(m.name,m.id))
     if(codexModels.length)cm.value=selectedPref.model
     levels(selectedPref?.effort)
-    const local=localChoices.filter(([id])=>!isGPUModel(id)&&installedModels.includes(id)).map(([id,n])=>'<option value="'+id+'">'+n+(id==='bio'?'（実験用）':'')+'</option>').join('')
+    const allowed=installedModels.filter(id=>!generalOnly||!translationOnly(id))
+    const local=localChoices.filter(([id])=>allowed.includes(id)).map(([id,n])=>'<option value="'+id+'">'+n+(translationOnly(id)?'（翻訳専用）':id==='bio'?'（実験用）':'')+'</option>').join('')
     const cloud=apiChoices.map(([id,n])=>'<option value="'+id+'">'+n+'</option>').join('')
     pick.innerHTML='<optgroup label="ローカル　·　この端末">'+(local||'<option value="local" disabled>利用できるモデルなし</option>')+'</optgroup>'+
       '<optgroup label="ChatGPT 契約"><option value="codex">Codex（ChatGPT契約）</option></optgroup>'+
       '<optgroup label="OpenAI API　·　付与クレジット">'+cloud+'</optgroup>'
-    pick.value=isLocalModel(previous)?(installedModels.includes(previous)?previous:installedModels[0]||'local'):
+    pick.value=isLocalModel(previous)?(allowed.includes(previous)?previous:allowed[0]||'local'):
       previous==='codex'||apiChoices.some(([id])=>id===previous)?previous:'local'
     field.placeholder=existingKey?'入力済み · 変更するときだけ入力':envKey?'環境変数から取得済み':'sk-…'
     $('keyHelp').textContent=envKey?'環境変数のキーを利用可能':'発行時のキー全文を入力 · 再読み込みで消去'
     sync()
   }
   pick.addEventListener('capabilities',options)
-  function showSize(){if(!askOnly)$('batchSize').value=String(batchLimit(pick.value))}
+  function showSize(){
+    if(askOnly)return
+    $('batchSize').value=String(batchLimit(pick.value))
+    $('batchSize').disabled=translationOnly(pick.value)
+  }
   pick.onchange=()=>{showSize();sync()}
   options()
   showSize()
+  modelSetup.refresh()
   function blocked(){
+    if(modelSetup.busy()){msg.textContent='モデルの準備が終わってから切り替えてください。';return true}
     if(!askOnly&&imp.busy()){msg.textContent='読み込み完了後、または翻訳・箇条書きの一時停止後に切り替えてください。';return true}
     if(pending&&(askOnly||!questionOverride)){msg.textContent='回答が終わるか、生成を停止してから切り替えてください。';return true}
     return false
   }
-  if(askOnly)$('followDoc').onclick=()=>{if(!blocked()){questionOverride=null;modelIndicator();modal.close()}}
+  if($('followDoc'))$('followDoc').onclick=()=>{if(!blocked()){questionOverride=null;modelIndicator();modal.close()}}
   $('forgetKey').onclick=()=>{
     if(blocked())return
     apiSessionKey='';field.value='';chosenModel='';modelIndicator();modal.close();if(typeof afterApply==='function')afterApply()
@@ -173,6 +188,29 @@ function modelSettings(afterApply,askOnly=false){
       }
     }else if(isLocalModel(v)){
       if(!installedModels.includes(v)){msg.textContent='このモデルは利用できません。';return}
+      const ctrl=new AbortController()
+      const cancel=()=>ctrl.abort()
+      const form=pick.closest('.modelForm')
+      const stop=document.createElement('button')
+      stop.textContent='起動を停止'
+      stop.className='secondary'
+      stop.onclick=cancel
+      form.after(stop)
+      modal.addEventListener('close',cancel,{once:true})
+      form.inert=true
+      applyButton.textContent='起動中…'
+      try{
+        await modelSetup.prepare(v,false,false,ctrl.signal)
+        if(ctrl.signal.aborted||!pick.isConnected||blocked())return
+      }catch(e){
+        msg.textContent=ctrl.signal.aborted?'起動を停止しました。':e.message
+        return
+      }finally{
+        form.inert=false
+        stop.remove()
+        applyButton.textContent='適用'
+        modal.removeEventListener('close',cancel)
+      }
     }else{
       const k=field.value.trim()
       if(!apiChoices.some(([id])=>id===v)){msg.textContent='一覧から選択してください。';pick.focus();return}
@@ -189,7 +227,9 @@ function modelSettings(afterApply,askOnly=false){
     field.value='';modelIndicator();modal.close();if(typeof afterApply==='function')afterApply()
   }
 }
+let capabilitiesRequest=0
 async function initModels(){
+  const request=++capabilitiesRequest
   modelIndicator()
   if(offline)return
   try{
@@ -202,16 +242,15 @@ async function initModels(){
     codexPref=entry?{model:entry.id,effort:[codexPref?.effort,entry.standard,entry.levels[0]].find(v=>entry.levels.includes(v))}:{}
     envKey=c.envKey===true
     deviceGPU=typeof c.gpu==='string'?c.gpu.trim().slice(0,80):''
-    if(Array.isArray(c.localModels)){
+    if(request===capabilitiesRequest&&Array.isArray(c.localModels)){
       installedModels=localChoices.map(([id])=>id).filter(id=>c.localModels.includes(id))
       if(isLocalModel()&&!installedModels.includes(chosenModel)){
         const saved=get('folio.localModel','')
         chosenModel=installedModels.includes(saved)?saved:''
       }
     }
-  }catch{
-    installedModels=[]
-  }
+  }catch{codexState='missing'}
   modelIndicator()
   $('modelPick')?.dispatchEvent(new Event('capabilities'))
+  if($('modelPick'))$('modelPick').onchange()
 }

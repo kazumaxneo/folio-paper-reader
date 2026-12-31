@@ -131,17 +131,17 @@ const atlas=(()=>{
  function config(v){
    if(configs[v])return configs[v]
    const saved=get(prefKey(v),{})
-   const styles=plateStyles.map(s=>s[0]).filter(id=>saved.styles?.includes(id))
-   if(v===5&&styles.length>1)styles.length=1
    const amount=Number.isInteger(saved.amount)&&order[saved.amount]?.length?saved.amount:5
    if(v===6)sources=supplementSources()
    const keys=v===6?sources.filter(s=>Array.isArray(saved.keys)?saved.keys.includes(s.key):
      !s.table&&!s.ext&&!s.topic&&s.key!=='cover').map(s=>s.key):[]
+   const styles=(v===6&&keys.some(k=>tables.lookup(k))?allStyles:plateStyles).map(s=>s[0]).filter(id=>saved.styles?.includes(id))
+   if(v===5&&styles.length>1)styles.length=1
    return configs[v]={styles:styles.length?styles:['detail'],amount,keys,status:''}
  }
  function chosen(v){
    const c=config(v)
-   return c.styles.flatMap(style=>v===5?series(c.amount,style):sources.filter(s=>c.keys.includes(s.key)).map(s=>makeSupplement(s,style)))
+   return c.styles.flatMap(style=>v===5?series(c.amount,style):sources.filter(s=>c.keys.includes(s.key)&&(!tableOnly(style)||s.table)).map(s=>makeSupplement(s,style)))
  }
  function updateBadge(){
    const b=$('atlasOpen'),c=config(5)
@@ -161,8 +161,9 @@ const atlas=(()=>{
    if(sheets.current()!==which)return sheets.show(which)
    view=which
    const c=config(view),extra=view===6
-   const styleInputs=plateStyles.map(([id,title,desc])=>
+   const choices=items=>items.map(([id,title,desc])=>
      '<label><input type="'+(extra?'checkbox':'radio')+'" name="plateStyle" value="'+id+'" '+(c.styles.includes(id)?'checked':'')+'><span>'+title+'</span><small>'+desc+'</small></label>').join('')
+   const styleInputs=choices(plateStyles)+(extra&&sources.some(s=>s.table)?'<div id="tableStyles"><strong>表専用</strong>'+choices(tableStyles)+'</div>':'')
    const sourceInputs=extra?sources.map(s=>'<label><input type="checkbox" name="plateSource" value="'+s.key+'" '+(c.keys.includes(s.key)?'checked':'')+'><span>'+esc(s.topic?'序論 · '+s.topic:s.title)+'</span><small>p. '+s.p+'</small></label>').join(''):''
    const amount='<label class="plateAmount">枚数<select id="atlasAmount" aria-label="要約図の枚数">'+order.slice(1).map((a,i)=>'<option value="'+(i+1)+'" '+(i+1===c.amount?'selected':'')+'>'+(i+1)+' 枚</option>').join('')+'</select></label>'
    $('sheetView').innerHTML='<div id="atlas"><div class="summaryTop"><div class="summaryTitle">'+(extra?'@image@ 補足図生成':'@gallery-horizontal-end@ 論文要約の可視化')+' <small id="summaryCount"></small></div>'+
@@ -196,7 +197,13 @@ const atlas=(()=>{
    const c=config(view)
    const checked=name=>[...$('plateChoices').querySelectorAll('[name='+name+']:checked')].map(e=>e.value)
    c.styles=checked('plateStyle')
-   if(view===6)c.keys=checked('plateSource')
+   if(view===6){
+     c.keys=checked('plateSource')
+     if(!c.keys.some(k=>tables.lookup(k))){
+       c.styles=c.styles.filter(id=>!tableOnly(id))
+       for(const box of $('plateChoices').querySelectorAll('#tableStyles input'))box.checked=false
+     }
+   }
    else c.amount=Number($('atlasAmount').value)
    c.status=''
    store(prefKey(view),{amount:c.amount,styles:c.styles,keys:c.keys})
@@ -272,6 +279,7 @@ const atlas=(()=>{
      const all=sources.every(s=>!s.table||config(view).keys.includes(s.key))
      toggle.setAttribute('aria-pressed',String(all))
      toggle.textContent=all?'表を解除':'表を選択'
+     $('tableStyles').hidden=!config(view).keys.some(k=>tables.lookup(k))
    }
    const c=config(view),running=active?.view===view,remaining=slots.filter(x=>!artURLs.has(x.key)),left=remaining.length
    $('summaryCount').textContent=count(slots)+' / '+slots.length+' 枚'
@@ -297,7 +305,7 @@ const atlas=(()=>{
        '<div class="atlasBrief"><span>'+fmt(selected+1)+' / '+fmt(slots.length)+'</span><h3>'+esc(x.question||x.topic||x.title)+'</h3>'+(active?.key===x.key?'<b>作図中…</b>':'')+'</div>'
      stage.innerHTML='<div class="summaryActions"><b>'+fmt(selected+1)+'　'+esc(x.title)+' · '+styleTitle(x.style)+'</b>'+pages.map(n=>cite(n)).join('')+actions+
        '<button class="square" title="拡大表示を閉じる" onclick="atlas.collapse()">@x@</button></div>'+
-       '<div class="versionControls">'+versionBar(x.key,'stage')+pager(x.key)+'</div>'+focus+
+       '<div class="versionControls">'+(url?versionBar(x.key,'stage'):pager(x.key)+(x.figure?figureReader.button(x.figure.key,x.figure.title):''))+'</div>'+focus+
        '<details><summary>作図指示・出典</summary><div class="atlasSource">'+scholar.inline(x.prompt)+'</div></details>'
      if(original&&custom)originals.fill(stage.querySelector('[data-pdf-original]'))
    }

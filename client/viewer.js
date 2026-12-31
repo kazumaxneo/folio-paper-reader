@@ -57,7 +57,7 @@ function showOriginals(list,tabs=''){
    const table=f.table||tables.lookup(f.key)
    const tile=document.createElement('div')
    tile.className='sourceTile';tile.dataset.index=i
-   tile.innerHTML='<button class="thumbGo" aria-label="'+esc(f.title)+'の掲載箇所へ　p. '+f.p+'"><span class="thumbFrame"><small>読み込み中…</small></span><span class="thumbLaunch">@arrow-up-right@ 本文へ</span></button><div class="thumbFoot"><b>'+esc(f.title)+'</b><span class="thumbNo">p. '+f.p+'</span>'+(table?'':figureReader.button(f.key,f.title))+'</div>'
+   tile.innerHTML='<button class="thumbGo" aria-label="'+esc(f.title)+'の掲載箇所へ　p. '+f.p+'"><span class="thumbFrame"><small>読み込み中…</small></span><span class="thumbLaunch">@arrow-up-right@ 本文へ</span></button><div class="thumbFoot"><b>'+esc(f.title)+'</b><span class="thumbNo">p. '+f.p+'</span>'+figureReader.button(f.key,f.title)+'</div>'
    tile.querySelector('.thumbGo').onclick=()=>{
      if(currentBook!==custom)return
      const dest=$(currentBook?'cap'+f.key:'fig'+f.embedded)

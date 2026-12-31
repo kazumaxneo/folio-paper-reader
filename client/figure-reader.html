@@ -7,9 +7,10 @@
 <main>
 <figure><figcaption class="between meta"><div class="figInfo"><button id="backFig" class="step" aria-label="前の図" title="前の図">@chevron-left@</button><b id="figLabel"></b><button id="forwardFig" class="step" aria-label="次の図" title="次の図">@chevron-right@</button><i></i><span id="pageno"></span></div><button id="expand">@maximize@ 拡大</button></figcaption>
 <div id="status" role="status">原図を読み込み中…</div>
-<div class="stack" hidden><span class="sheet"></span><button id="paper" aria-label="原図を全画面で確認"><span id="frame"><img id="art" alt="" draggable="false"><span id="focus"></span></span></button></div>
+<div id="editions" role="group" aria-label="元の図表と生成図を切り替える" hidden></div>
+<div class="stack" hidden><span class="sheet"></span><button id="paper" aria-label="原図を全画面で確認"><span id="frame"><img id="art" alt="" draggable="false"><span id="focus"></span><span id="tableSpot" aria-hidden="true" hidden></span></span></button></div>
 <div id="panels" role="group" aria-label="図のパネルを選択"><span id="marker"></span></div></figure>
-<article><div class="copy" id="copy" aria-live="polite" aria-atomic="true" lang="ja"><div class="eyebrow" id="eyebrow"></div><h1 id="title"></h1><div id="kind"></div><p id="legend"></p><div class="extra" id="note"></div></div>
+<article><select id="tablePick" hidden></select><div class="copy" id="copy" aria-live="polite" aria-atomic="true" lang="ja"><div class="eyebrow" id="eyebrow"></div><h1 id="title"></h1><div id="kind"></div><p id="legend"></p><div class="extra" id="note"></div></div>
 <div class="pager between"><div class="number"><b id="num"></b><span id="total"></span></div><div class="actions"><button class="round" id="prev" aria-label="前のパネル">@arrow-left@</button><button id="next"><span id="nextText"></span>@arrow-right@</button></div></div></article>
 </main>
 <footer><div class="ref"><b id="citation"></b><span id="source"></span><span id="credit" hidden></span></div><button class="doi" id="pdf"><span></span>@arrow-up-right@</button></footer>

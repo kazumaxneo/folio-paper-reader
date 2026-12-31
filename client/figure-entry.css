@@ -16,6 +16,12 @@ button.figureEntry,#page .originalLabel button.figureEntry,#atlas .originalLabel
 }
 button.figureEntry:is(:hover,:focus-visible),#page .originalLabel button.figureEntry:is(:hover,:focus-visible),#atlas .originalLabel button.figureEntry:is(:hover,:focus-visible){background:color-mix(in srgb,var(--ac) 19%,transparent)}
 .figureEntry svg{width:16px;height:16px}
+.variantTabs>.figureEntry,.versionControls>.figureEntry{margin-inline-start:auto}
+.versionControls .platePager:has(+.figureEntry){margin-inline-start:0}
+.versionControls .variantTabs{flex:0 1 auto}
+#tableStyles{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+#tableStyles[hidden]{display:none}
+#tableStyles strong{font:650 13px/1.6 var(--sans);color:var(--ac);margin-left:10px}
 #page figure>.figureEntry{display:flex;margin:0 0 10px auto}
 @media(max-width:600px){.figureHit{gap:4px}.figureHit .hit{padding-inline:2px}.figureHit .figureEntry{margin:0;padding-inline:9px}}
 @media print{.figureEntry,#figureReader{display:none!important}}

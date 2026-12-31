@@ -28,6 +28,7 @@ async function test() {
   }
   const demo = vm.runInNewContext(fs.readFileSync(path.join(root,'client/demo.js'),'utf8')+'\nexamplePaper()', {TextEncoder})
   assert.equal(demo.count,2)
+  require('./table-reader.cjs')()
   assert.ok(demo.rows.every(r=>r.e&&r.j))
   assert.match(Buffer.from(demo.bytes).toString(),/^%PDF-1.4/)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'folio-check-'))
@@ -41,11 +42,14 @@ async function test() {
       return res.statusCode
     }
     assert.ok(await setLimit(9000) >= 400)
-    assert.equal(await setLimit(4096),200)
+    assert.equal(await setLimit(2048),200)
     assert.ok((await store.info()).models.every(m=>!m.canDownload))
+    assert.equal(await setLimit(3072),200)
+    assert.deepEqual((await store.info()).models.filter(m=>m.canDownload).map(m=>m.id),['hy18'])
     assert.equal(await setLimit(6144),200)
-    assert.deepEqual((await store.info()).models.filter(m=>m.canDownload).map(m=>m.id),['local'])
+    assert.deepEqual((await store.info()).models.filter(m=>m.canDownload).map(m=>m.id),['hy18','qwen17','local'])
     assert.ok((await manager(dir,()=>true,async()=>null).info()).models.every(m=>!m.canDownload))
+    await require('./setup.cjs')(dir)
   } finally {
     fs.rmSync(dir,{recursive:true,force:true})
   }
@@ -56,17 +60,52 @@ async function test() {
   assert.equal(response.status,200)
   const html = await response.text()
   assert.ok(html.includes('pickPDF') && html.includes('examplePaper') && html.includes('atlasRail'))
+  for(const id of ['setupTheme','setupMeter','modelPath','setupUse','setupStop']){
+    assert.ok(html.includes('id="'+id+'"'), 'Missing model setup control: '+id)
+  }
   assert.equal((await post('/translate',{}, {origin:'https://example.org'})).status,403)
   assert.equal((await post('/api-budget',{}, {'x-folio-action':'start','x-folio-cents':'0'})).status,400)
   const session = await (await post('/api-budget',{}, {'x-folio-action':'start','x-folio-cents':'1'})).json()
   assert.throws(()=>budget.reserve(session.key,'',{prompt:'a figure'},true), /予算が不足/)
   assert.equal((await post('/delivery-default',{})).status,200)
   assert.equal((await post('/ocr',{png:''})).status,422)
-  runner.store.verify = async id => id==='local'
+  const prepare={id:'invalid',installModel:true,installEngine:true}
+  assert.equal((await post('/models/folder',{op:'choose'},{origin:'https://example.org'})).status,403)
+  assert.equal((await post('/models/folder',{path:'../other'})).status,400)
+  assert.equal((await post('/models/folder',{reveal:'../../startup'})).status,400)
+  assert.equal((await post('/models/prepare',prepare,{origin:'https://example.org'})).status,403)
+  assert.equal((await post('/models/prepare',prepare)).status,400)
+  assert.equal((await post('/models/prepare',{...prepare,id:'local',url:'https://example.org'})).status,400)
+  runner.store.verify = async id => id==='local'||id==='hy18'
+  await require('./concise.cjs')({post,runner,codex,completion})
   const missing = await post('/translate',{model:'missing',text:'Example.'})
   assert.equal(missing.status,400)
   assert.match((await missing.json()).error,/ローカルモデル/)
   let answer = '星は明るい。'
+  const specialist={provider:'local',model:'hy18'}
+  assert.equal((await post('/ask',{...specialist,question:'Example?',quote:'Example'})).status,400)
+  assert.equal((await post('/outline',{...specialist,sentences:['星。']})).status,400)
+  assert.equal((await post('/translate',{...specialist,provider:'openai',text:'Hello.'})).status,400)
+  const prompts=[]
+  runner.complete=async(id,messages)=>{
+    assert.equal(id,'hy18')
+    assert.equal(messages.length,1)
+    assert.equal(messages[0].role,'user')
+    prompts.push(messages[0].content)
+    return completion('訳'+prompts.length)
+  }
+  const group=await post('/translate',{...specialist,texts:['First.\n\nSecond.','Third.']})
+  assert.deepEqual(await group.json(),{results:[{translation:'訳1\n\n訳2'},{translation:'訳3'}]})
+  assert.match(prompts[0],/Japanese.*\n\nFirst\.$/)
+  runner.complete=async()=>completion('')
+  assert.equal((await post('/translate',{...specialist,text:'Empty.'})).status,422)
+  let turns=0
+  runner.complete=async(id,messages)=>{
+    turns++
+    return completion(messages.length===2?'A star is bright.':'星は明るい。')
+  }
+  assert.deepEqual(await (await post('/translate',{text:'A star is bright.'})).json(),{translation:answer})
+  assert.equal(turns,2)
   runner.complete = async () => completion(answer)
   assert.deepEqual(await (await post('/translate',{text:'A star is bright.'})).json(),{translation:answer})
   const texts = ['First.','Second.','Third.','Fourth.','Fifth.']

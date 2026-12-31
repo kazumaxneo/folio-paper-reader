@@ -15,6 +15,15 @@ const looks=[
  {name:'白麦',bg:'#fff9e9',ink:'#342e23',accent:'#86560f',font:0,size:15,lh:1.78,width:1000}
 ]
 function initDesign(){
+ const theme=$('setupTheme')
+ theme.onclick=()=>{
+   const night=theme.getAttribute('aria-pressed')==='true'
+   store(night?'folio.nightScheme':'folio.dayScheme',+document.body.dataset.d)
+   const next=night?get('folio.dayScheme',0):get('folio.nightScheme',2)
+   pref.d=looks[next]?next:(night?0:2)
+   pref.auto=false
+   apply()
+ }
  const old=document.querySelector('.foot button[onclick="stylePanel()"]')
  old?.querySelector('.swatch')?.remove()
  if(old){

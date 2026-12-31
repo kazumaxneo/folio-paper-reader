@@ -11,8 +11,12 @@ const accel=path.join(cwd,'cuda')
 const host='127.0.0.1'
 const win=process.platform==='win32'
 const {manager,detect}=require('./model-store.cjs')
+const catalog=require('./model-catalog.cjs')
+const runtime=require('./llama-runtime.cjs').runtime(cwd)
+const run=require('node:util').promisify(require('node:child_process').execFile)
 const executable=win?'llama-server.exe':'llama-server'
 function findExecutable() {
+  if(runtime.command&&fs.existsSync(runtime.command))return runtime.command
   for (const dir of [cwd,...(process.env.PATH || '').split(path.delimiter),...(win?[accel]:[])]) {
     if (!path.isAbsolute(dir)) continue
     const file = path.join(dir, executable)
@@ -23,23 +27,41 @@ function findExecutable() {
   }
 }
 
-const store=manager(cwd,findExecutable)
-const files=store.files
+function current(){
+  return live?.ready?{model:live.model,device:live.device,layers:live.actual||live.layers}:null
+}
+const store=manager(cwd,findExecutable,detect,{runtime,current,unload,activate:async(id,signal)=>{
+  const handle=await acquire(id,signal)
+  return {model:id,device:handle.device}
+}})
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let live=null,closing=Promise.resolve(),closed=false
 function available(id){return !!findExecutable()&&store.ready(id)}
 async function hardware(){
-  if(!win)return null
-  const command=fs.existsSync(path.join(accel,executable))?path.join(accel,executable):findExecutable()
-  if(!command)return null
+  const command=findExecutable()
+  if(!command||process.env.FOLIO_CPU_ONLY==='1')return null
   const card=await detect()
-  if(card?.kind!=='cuda')return null
-  return {...card,command,free:Math.min(card.free,store.limit(card))}
+  if(!card)return null
+  if(!win)return card.kind==='metal'?{...card,command,free:store.limit(card),backend:'Metal'}:null
+  if(command===runtime.command){
+    // Vulkan's index order and reported shared memory can differ from the
+    // display driver's. Match the detected adapter, never pool memory.
+    try{
+      const {stdout,stderr}=await run(command,['--list-devices'],{cwd:path.dirname(command),windowsHide:true,timeout:8000})
+      const devices=[...(stdout+'\n'+stderr).matchAll(/^\s*(Vulkan\d+): (.+?) \((\d+) MiB, (\d+) MiB free\)/gm)]
+      const match=devices.filter(m=>m[2].trim()===card.name).sort((a,b)=>Number(b[4])-Number(a[4]))[0]
+      if(!match)return null
+      return {...card,command,backend:'Vulkan',target:match[1],free:Math.min(+match[4],card.free??card.total,store.limit(card))}
+    }catch{return null}
+  }
+  if(card.kind!=='cuda')return null
+  const cuda=path.join(accel,executable)
+  return {...card,command:fs.existsSync(cuda)?cuda:command,backend:'CUDA',target:'CUDA0',free:Math.min(card.free,store.limit(card))}
 }
 async function capabilities(){
-  const [card,local]=await Promise.all([hardware(),findExecutable()?store.list():[]])
+  const [card,local]=await Promise.all([detect(),findExecutable()?store.list():[]])
   return {localModels:local,gpu:card?.name||'',freeMiB:card?.free,
-    active:live?.ready?{model:live.model,device:live.device,layers:live.actual||live.layers}:null}
+    active:current()}
 }
 function freePort(){
   return new Promise((resolve,reject)=>{
@@ -58,11 +80,12 @@ function unload(){
 }
 function budget(id,card){
   if(!card)return 0
-  // Q8 KV cache, 8k context. Reserve memory for the desktop and CUDA workspaces.
+  // Allow for the desktop, work buffers, quantized KV cache and layer variance.
+  const entry=catalog[id]
   const free=Math.min(card.total,card.free)
-  const n=id==='sci'?Math.floor((free-1300)/195):Math.floor((free-1300)/91)
-  const cap=id==='sci'?33:37
-  return Math.max(0,Math.min(n,cap))
+  const perLayer=entry.size/(1024*1024*entry.layers)+20
+  const reserve=id==='hy18'?900:1300
+  return Math.max(0,Math.min(Math.floor((free-reserve)/perLayer),entry.layers))
 }
 async function launch(id,signal,card,layers){
   const port=await freePort()
@@ -71,17 +94,20 @@ async function launch(id,signal,card,layers){
   const auth=randomBytes(32).toString('hex')
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+auth}
   const url='http://'+host+':'+port
-  const gpu=win&&layers>0
+  const gpu=layers>0
   const command=gpu?card.command:findExecutable()
-  if(!command)throw Error('llama-server をインストールして再起動してください。')
-  const args=['--host',host,'--port',String(port),'-m',path.join(cwd,files[id]),'-c','8192','-np','1','-t','8',
+  if(!command)throw Error('「ローカルモデルの設定」でモデルを選び、実行エンジンを導入してください。')
+  const args=['--host',host,'--port',String(port),'-m',store.modelPath(id),'-c','8192','-np','1','-t','8',
     '--reasoning',id==='sci'?'on':'off','--no-webui','--no-slots','-b','512','-ub','128','-lv','4']
-  if(gpu)args.push('--device','CUDA0','-ngl',String(layers),'-fit','off','-fa','on','-ctk','q8_0','-ctv','q8_0')
-  else if(win)args.push('-ngl','0')
-  const child=spawn(command,args,{cwd,windowsHide:true,stdio:['ignore','ignore','pipe'],
+  if(gpu){
+    if(card.target)args.push('--device',card.target)
+    args.push('-ngl',String(layers),'-fit','off','-fa','on','-ctk','q8_0','-ctv','q8_0')
+  }else if(win||process.platform==='darwin'||process.env.FOLIO_CPU_ONLY==='1')args.push('--device','none','-ngl','0')
+  if(command===runtime.command)args.push('--offline')
+  const child=spawn(command,args,{cwd:path.dirname(command),windowsHide:true,stdio:['ignore','ignore','pipe'],
     env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,TEMP:process.env.TEMP,HOME:process.env.HOME,
-     TMPDIR:process.env.TMPDIR,LLAMA_API_KEY:auth,...(gpu?{CUDA_VISIBLE_DEVICES:card.index}:{})}})
-  const handle=live={model:id,url,headers,child,device:gpu?'CUDA':win?'CPU':'自動',layers,actual:0,ready:false}
+     TMPDIR:process.env.TMPDIR,LLAMA_API_KEY:auth,...(gpu&&card.backend==='CUDA'?{CUDA_VISIBLE_DEVICES:card.index}:{})}})
+  const handle=live={model:id,url,headers,child,device:gpu?card.backend:'CPU',layers,actual:0,ready:false}
   handle.exited=new Promise(resolve=>{
     const died=()=>{if(live===handle)live=null;resolve()}
     child.once('error',died);child.once('exit',died)
@@ -93,7 +119,7 @@ async function launch(id,signal,card,layers){
     const n=s.match(/offloaded (\d+)\/\d+ layers to GPU/)
     if(n)handle.actual=Number(n[1])
   })
-  const until=Date.now()+65000
+  const until=Date.now()+(catalog[id].size>8e9?180000:65000)
   while(live===handle&&Date.now()<until&&!signal.aborted&&!closed){
     await sleep(200)
     try{
@@ -107,10 +133,11 @@ async function launch(id,signal,card,layers){
   }
   if(live===handle)await unload()
   signal.throwIfAborted()
-  throw Error(win?'選択したモデルの起動に失敗しました。':'llama-server と engine 内のモデルを確認してください。')
+  throw Error('モデルを起動できません。空きメモリと実行エンジンを確認し、もう一度お試しください。')
 }
 async function acquire(id,signal){
   if(!await store.verify(id))throw Error('ローカルモデルが見つかりません。')
+  signal.throwIfAborted()
   if(live?.model===id&&live.ready)return live
   await unload()
   signal.throwIfAborted()
@@ -126,7 +153,9 @@ async function acquire(id,signal){
 async function complete(id='local',messages,signal,stream){
   const handle=await acquire(id,signal)
   signal.throwIfAborted()
-  const settings=id==='sci'?{reasoning_effort:'low',reasoning_format:'deepseek',reasoning_budget_tokens:160,top_p:.95,top_k:20,repeat_penalty:1}:{}
+  const settings=catalog[id].translationOnly?
+    {temperature:.7,top_p:id==='hy30'?1:.6,top_k:id==='hy30'?-1:20,repeat_penalty:id==='hy30'?1:1.05,max_tokens:4096}:
+    id==='sci'?{reasoning_effort:'low',reasoning_format:'deepseek',reasoning_budget_tokens:160,top_p:.95,top_k:20,repeat_penalty:1}:{}
   const r=await fetch(handle.url+'/v1/chat/completions',{
     method:'POST',headers:handle.headers,signal,
     body:JSON.stringify({messages,temperature:stream ? .22 : .08,max_tokens:stream?1450:3900,stream,...settings})

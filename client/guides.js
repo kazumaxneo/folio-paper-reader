@@ -95,7 +95,7 @@ function painting(k){
 function seeArt(k){
  const s=artSlots.get(k)
  if(!s)return
- const controls='<div class="versionControls">'+versionBar(k,'zoom')+atlas.pager(k,true)+'</div>'
+ const controls='<div class="versionControls">'+versionBar(k,'zoom')+'</div>'
  const easy=!offline&&(!k.startsWith('para')||s.body)&&!drawingVersions(k).some(v=>v.style==='easy')?
    '<button class="paintBtn" onclick="addEasyVersion(&quot;'+k+'&quot;)">@plus@ はじめての図解を追加</button>':''
  const sources=s.topic&&!sheets.current()?introCites(s)+' <button class="toEvidence" onclick="moveTo($(\'plate-'+(s.base||k)+'\'),false)">本文へ @arrow-up-right@</button>':cite(s.p)
@@ -142,7 +142,7 @@ async function loadPaintings(){
    const source=paragraphSource(k.split('--')[0])
    if(source)makeSupplement(source,'easy')
   }
-  for(const s of supplementSources())for(const [style] of plateStyles){
+ for(const s of supplementSources())for(const [style] of (s.table?allStyles:plateStyles)){
    if(saved.has(styledKey(s.key,style)))makeSupplement(s,style)
   }
  }
@@ -152,6 +152,7 @@ async function loadPaintings(){
 function placePainting(k,blob,show,range){
  if(artURLs.has(k))URL.revokeObjectURL(artURLs.get(k))
  artURLs.set(k,URL.createObjectURL(blob))
+ figureReader.artwork()
  if(!atlas.busy())atlas.draw()
  if(k.startsWith('atlas'))return
  else if(k.startsWith('intro')){

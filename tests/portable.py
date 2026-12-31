@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='Folio test ') as tmp:
     env = os.environ.copy()
     env.pop('OPENAI_API_KEY',None)
     env['FOLIO_NO_OPEN'] = '1'
-    base = 'http://127.0.0.1:8796'
+    base = 'http://127.0.0.1:' + env.get('FOLIO_PORT','8796')
     def get(route):
         with urllib.request.urlopen(base+route, timeout=5) as r:
             return r.read()
@@ -48,6 +48,12 @@ with tempfile.TemporaryDirectory(prefix='Folio test ') as tmp:
             raise RuntimeError('Server timed out')
         assert status.startswith(b'folio-public-')
         assert get('/') == (root/'dist/Folio.html').read_bytes()
+        with urllib.request.urlopen(base+'/models',timeout=15) as r:
+            setup=json.loads(r.read())
+        assert len(setup['models'])==10 and setup['runtime']['size']>0
+        assert setup['folder']['isDefault'] and setup['folder']['available']
+        assert Path(setup['folder']['path']).resolve() == (root/'engine').resolve()
+        assert not any(m['installed'] for m in setup['models'])
         assert not json.loads(get('/busy'))['busy']
         assert proc.poll() is None
         print('PASS',name, status.decode(), 'home and idle status')

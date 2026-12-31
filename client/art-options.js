@@ -7,11 +7,19 @@ const plateStyles=[
  ['critical','批判的評価 β','根拠・限界・別の解釈を検討'],
  ['contrast','比較図','共通点と相違点を並べて比較']
 ]
-const styleTitle=id=>plateStyles.find(a=>a[0]===id)?.[1]||''
+const tableStyles=[
+ ['callouts','矢印で解説','原表の見出しと注目する値を線で結ぶ'],
+ ['chart','グラフで比較','単位のそろった値を共通の軸で比べる']
+]
+const allStyles=[...plateStyles,...tableStyles]
+const tableOnly=id=>tableStyles.some(s=>s[0]===id)
+const styleTitle=id=>allStyles.find(a=>a[0]===id)?.[1]||''
 const styledKey=(base,style)=>style==='detail'?base:base+'--'+style
 function styleBrief(style,lang='日本語'){
  if(style==='detail')return researchBrief(lang)
  const brief={
+   callouts:'解説付きの原表。元の行列の並びを保ち、連続する少数の行と列を抜粋する。欄外の短い注釈から、①列の見出しと単位、②行の対象と対応するセル、③解釈に必要な脚注へ、番号付きの矢印を引く。番号は注釈にも付け、線や塗りで元の文字を覆わない。省略範囲は明示し、取り上げた値をどう読むか具体的に説明する。',
+   chart:'原表の一つの指標に絞った比較グラフ。比較可能な条件の実測値を共通の数直線上のドット、または原点をゼロとする横棒で示す。指標・単位・群名・値は直接ラベルで記す。誤差・信頼区間は元の定義を保持し、範囲を一点に置き換えない。年・識別子・順位・p値を測定値として扱わない。数値比較できない表なら、同じ列での分類や属性の違いを並べた対応図に切り替える。',
    learn:'学部4年生が初見で読み進められる教材図。冒頭に問いを一つ置き、①対象と用語 ②軸や凡例をどう読むか ③どこに差が見えるか ④そこから言えることの順に、同じ図の注目点を拡大して案内。専門語には短い言い換えを添える。説明は一文一義。結論の適用範囲を省かない。',
    easy:'専門知識ゼロの人が初めて見る絵解き。伝える発見は一つだけ。上に「何と何を比べたの？」のように実際の対象を入れた短い問い、中央に画面の大半を使う具体的な絵、下に絵からわかる答えを日常の言葉で一文だけ。見本の問いは転記しない。対象が何かを絵のすぐそばに短く書き、見る場所を一か所だけ輪や引き出し線で示す。比較なら同じ大きさ・向きの絵を並べ、違いを形でも示す。グラフなら印が何を表すか絵と結びつける。比喩を使うなら「たとえ」と明記。大きな文字、白い余白、強調色は一色。ラベルは三つまで。専門用語や略語は身近な言葉に直し、必要な正式名は一つだけ括弧に入れる。細かな凡例、長い説明、工程の羅列、パネルの詰め込み、飾りのアイコンは避ける。資料が示す範囲を守り、推測なら「かもしれない」と伝える。',
    info:'概略を一目でつかむインフォグラフィック。重要な問い、最も強い根拠、結論の順に視線を導く。大きな中心モチーフと少数の色、簡潔なラベルで整理。具体的な対象名を残し、数値は資料中の決め手だけに絞る。',
@@ -75,9 +83,10 @@ function paragraphSource(key){
  if(s?.body)return {...s,key,paragraph:true}
 }
 function makeSupplement(s,style){
+ if(tableOnly(style)&&!s.table)throw Error('このスタイルには原表が必要です。')
  const key=styledKey(s.key,style)
  const focus=style==='easy'?easyFocus(s):s.abstract?'Abstract専用のグラフィカルアブストラクト。要旨の記述だけを根拠に研究の問い・対象・主要な観察・その意義と限界を1枚にまとめる。本文から補完しない。':
-  s.table?s.title+' の読解図。列見出し・行・単位・脚注・分母を原表と照合。比較できる値だけを同一尺度で図示。欠損をゼロにせず、列の対応が曖昧なら定性的な説明に限定。':
+  s.table?s.title+' の読解図。添付の原表を基準に、列見出し・行・単位・脚注・分母を照合。テキストの並びだけでセルの対応を決めない。比較できる値だけを同一尺度で示す。欠損とゼロを区別し、空欄を補完しない。対応が曖昧なら定性的な説明に限定し、統計的有意性を推測しない。':
   s.topic?'序論の論点「'+s.topic+'」の背景と未解決点を区別する。':
   s.key==='cover'?'対象・比較の根拠と論文の主張を俯瞰する。':
   s.title+' の読解。パネル記号ごとに対象と結果を特定し、図説明と本文の結論がどう対応するかを示す。'
@@ -89,21 +98,24 @@ function makeSupplement(s,style){
  return slot
 }
 function savedVariants(base){
- return plateStyles.map(([style])=>styledKey(base,style)).filter(k=>artURLs.has(k))
+ return (tables.lookup(base)?allStyles:plateStyles).map(([style])=>styledKey(base,style)).filter(k=>artURLs.has(k))
 }
 // A summary position is only comparable within the same series length.
 function drawingVersions(key){
  const slot=artSlots.get(key)
- return plateStyles.map(([style,title])=>({style,title,key:slot?.summarySize?
+ const styles=tables.lookup(key.split('--')[0])?allStyles:plateStyles
+ return styles.map(([style,title])=>({style,title,key:slot?.summarySize?
    atlas.summaryKey(slot.summarySize,style,slot.summaryIndex):styledKey(key.split('--')[0],style)
  })).filter(v=>artURLs.has(v.key))
 }
 function versionBar(key,place){
  const versions=drawingVersions(key)
- if(!versions.length||place!=='inline'&&versions.length===1&&versions[0].key===key)return ''
+ if(!versions.length)return ''
  const name=place==='inline'?'補足図':'生成済み'
  const items=versions.map(v=>'<button type="button" aria-pressed="'+(key===v.key)+'" data-version="'+v.key+'" onclick="switchVersion(this)">'+v.title+'</button>').join('')
- return '<div class="variantTabs" data-place="'+place+'" data-current="'+key+'" role="group" aria-label="図のスタイルを切り替える"><b>'+name+'</b>'+items+'</div>'
+ const read=artURLs.has(key)?figureReader.button(key,artSlots.get(key)?.title||name,true):''
+ const bar='<div class="variantTabs" data-place="'+place+'" data-current="'+key+'" role="group" aria-label="図のスタイルを切り替える"><b>'+name+'</b>'+items+(place==='inline'?read:'')+'</div>'
+ return place==='inline'?bar:bar+atlas.pager(key,place==='zoom')+read
 }
 const versionPref=base=>'folio.viewStyle.'+idKey()+'.'+base
 function rememberSupplement(k){

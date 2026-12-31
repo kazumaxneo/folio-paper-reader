@@ -167,7 +167,7 @@ const batchHome=(()=>{
    if(!$('bModel')||busy())return
    const target=$('bModel'),prev=state.model||chosenModel
    target.replaceChildren()
-   for(const [id,name] of localChoices)if(installedModels.includes(id))target.add(new Option(name+' · この端末',id))
+   for(const [id,name] of localChoices)if(installedModels.includes(id))target.add(new Option(name+(translationOnly(id)?' · 翻訳専用':' · この端末'),id))
    if(codexState==='ready')target.add(new Option('Codex · ChatGPT 契約','codex'))
    for(const [id,name] of apiChoices)target.add(new Option(name+' · API',id))
    if([...target.options].some(o=>o.value===prev))target.value=prev
@@ -181,14 +181,21 @@ const batchHome=(()=>{
  }
  function guide(){
    const model=$('bModel').value,art=$('bArt').value
+   const specialized=translationOnly(model)
+   for(const id of ['bBullets','bLesson']){
+     const field=$(id)
+     field.disabled=specialized
+     if(specialized)field.checked=false
+   }
    const api=!!model&&!isLocalModel(model)&&model!=='codex'||art==='openai'
    $('bToken').hidden=!api||!!apiSessionKey||envKey
    $('bBudget').hidden=!api
    $('bGuide').textContent=(art==='saved'?'原図・原表と作成済みの図解を収録。':'概要図、全体像5枚、序論、検出した各図の解説図を生成。'+(art==='codex'?'Codex の契約枠を使用。':'GPT Image のAPI予算を使用。'))+
    (api?' '+credits.state():'')+(art!=='saved'&&isLocalModel(model)?' 翻訳と並行して作図します。':'')
+   if(specialized)$('bGuide').textContent='翻訳専用です。箇条書き・先生の解説には汎用モデルを選択してください。 '+$('bGuide').textContent
  }
  async function start(n){
-   if(busy()||imp.busy()||pending||imp.artBusy())return message('先に読書画面のAI処理を停止してください。')
+   if(busy()||imp.busy()||pending||imp.artBusy()||modelSetup.busy())return message('モデルの準備と読書画面のAI処理が終わってから開始してください。')
    const more=state.jobs.some(j=>j.state!=='done')
    let tasks=state.jobs.filter(j=>n?j.n===n:more?j.state!=='done':j.retry)
    if(!tasks.length)return
@@ -418,5 +425,5 @@ const batchHome=(()=>{
    paint()
  })
  addEventListener('pagehide',()=>ctrl?.abort())
- return {attach,addFiles,options}
+ return {attach,addFiles,options,busy}
 })()

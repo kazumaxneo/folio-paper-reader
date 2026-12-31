@@ -15,7 +15,11 @@ async function mailPaper(){
  '<label>Google アプリパスワード<input id="mailPass" type="password" autocomplete="off" placeholder="16文字 · 通常のパスワードは使いません"></label>'+
  '<p class="tiny">認証情報は保存しません。確認後に Gmail へ送信します。</p><button class="primary" id="mailSend">送信内容を確認</button></details><div id="mailInfo" role="status"></div></div>')
  $('mailTitle').textContent=title
- if(outline.enabled())$('mailMode').value='outline'
+ if(rows.some((r,i)=>outline.items(i,mode===2,true)?.brief)){
+   const option=new Option('短めの箇条書き（未作成分は通常版か本文）','short')
+   $('mailMode').add(option,2)
+ }
+ if(outline.enabled())$('mailMode').value=rows.some((r,i)=>outline.visibleItems(i,mode===2)?.brief)?'short':'outline'
  if(!rows.some((r,i)=>outline.items(i,mode===2)))$('mailMode').querySelector('[value="outline"]').disabled=true
  const to=$('mailTo'),from=$('mailFrom'),pass=$('mailPass'),info=$('mailInfo')
  const defaults=await fetch('/delivery-default',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>({}))
@@ -32,7 +36,7 @@ async function mailPaper(){
   const snapshot=rows.map((r,i)=>{
     const ref=biblio.part(r)
     const source=readable.text(r)
-    return {...r,omit:omitted.has(r)&&!includeTail,ref,e:source,j:book?readable.display(r).j:r.j,skip:!!(r.e&&!source),use:!!(source&&ready(r)),list:choice==='outline'?outline.items(i,mode===2):null}
+    return {...r,omit:omitted.has(r)&&!includeTail,ref,e:source,j:book?readable.display(r).j:r.j,skip:!!(r.e&&!source),use:!!(source&&ready(r)),list:choice==='outline'||choice==='short'?outline.items(i,mode===2,choice==='short'):null}
   })
   const label=$('mailMode').selectedOptions[0].textContent+'　·　'+(choice==='original'||(choice==='outline'&&mode===2)?'原文':snapshot.filter(r=>r.use&&!r.omit).length+' / '+snapshot.filter(r=>r.e&&!r.omit).length+' 区分を翻訳済み')+(images?'　·　原図・原文ページと作成済みの図解を含む':'')
   if(action==='send'&&!confirm('宛先　'+target+'\n送信元　'+sender+'\n'+title+'\n'+format.toUpperCase()+'　'+label+'\n\nこの内容でメールを送信しますか？'))return
