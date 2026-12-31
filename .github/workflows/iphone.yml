@@ -1,0 +1,58 @@
+name: Folio iPhone
+on:
+  push:
+    branches: [ios/folio-native-preview]
+    paths: ['ios/**', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check parser and request safeguards
+        run: |
+          xcodebuild -version
+          swiftc Folio/Paper.swift Folio/Tasks.swift Tests/main.swift -o "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test"
+      - name: Build for iPhone Simulator
+        run: |
+          xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build
+      - name: Open library, offline sample, PDF and cloud controls
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for os in reversed(sorted(d)) if "iOS" in os for x in d[os] if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$RUNNER_TEMP/Derived/Build/Products/Debug-iphonesimulator/Folio.app"
+          mkdir -p "$RUNNER_TEMP/screens"
+          capture() {
+            name="$1"
+            shift
+            proc=$(xcrun simctl launch --terminate-running-process "$device" org.folioreader.paper.ios -AppleLanguages '(ja)' -AppleLocale ja_JP "$@")
+            sleep 5
+            kill -0 "$(echo "$proc" | awk '{print $NF}')"
+            xcrun simctl io "$device" screenshot "$RUNNER_TEMP/screens/$name.png"
+          }
+          capture library
+          capture reading -folio-sample
+          capture pdf -folio-sample -folio-pdf
+          capture estimate -folio-sample -folio-translate
+      - name: Save simulator previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Folio-iPhone-previews
+          path: ${{ runner.temp }}/screens
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Build for physical iPhone without signing
+        run: |
+          xcodebuild -quiet -project Folio.xcodeproj -scheme Folio -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO build

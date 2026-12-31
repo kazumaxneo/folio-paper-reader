@@ -1,0 +1,52 @@
+import Foundation
+
+let pages = [
+    "Journal of Examples\nAbstract. The population grew. The counts\n\nwere checked by Mistry et al.\n2013. Measurements were made in the open\n1",
+    "Journal of Examples\nfield. We compared the sites.\n2. Methods\nA well-\nknown observer measured the tem-\nperature.\nResults\nThe counts were 23, 18 and 11.\n2",
+    "Journal of Examples\nDiscussion\nOne observation is insufficient.\nFig. 2 | A plot of counts.\nAcknowledgements\nWe thank everyone.\nReferences\n1. Doe. Example.\n2. Smith. Another.\n3"
+]
+var paper = PaperParser.parse(pages, title:"Example")
+let first = paper.passages.first { $0.canTranslate }!
+precondition(first.section == "要旨" && first.original.contains("Mistry et al. 2013."))
+precondition(first.original.contains("open field.") && first.page == 1 && first.endPage == 2)
+precondition(!paper.passages.contains { $0.original.contains("Journal of Examples") })
+precondition(paper.passages.contains { $0.original.contains("well-known observer measured the temperature") })
+precondition(paper.figures.count == 1 && paper.figures[0].page == 3)
+precondition(paper.passages.filter { $0.isReference && !$0.isHeading }.count == 2)
+let main = Set(paper.chapters).subtracting(PaperParser.optionalSections)
+func plan(_ op: OperationKind, pageOnly: Bool = false) -> TaskGroupPlan {
+    .make(op,for:paper,sections:main,onlyPage:pageOnly,brief:true,question:"要点は？")
+}
+precondition(!main.contains("謝辞") && !main.contains("参考文献"))
+precondition(plan(.outline).calls.isEmpty && plan(.translate).calls.count == 5)
+precondition(!plan(.translate).calls.contains { $0.text.contains("Doe") || $0.text.contains("thank") })
+precondition(plan(.translate,pageOnly:true).calls.count == 1)
+precondition(plan(.question,pageOnly:true).calls.first?.text == first.original)
+precondition(plan(.translate).reserve > 50_000)
+precondition(AIRequest(kind:.translate,text:"ABCD").reserve == 19_203)
+precondition(TaskGroupPlan.dollars(19_203) == "$0.020")
+paper.passages[first.id].translation = "訳文"
+precondition(plan(.outline).calls.first?.text == "訳文" && plan(.outline).calls.count == 1)
+precondition(plan(.translate,pageOnly:true).calls.isEmpty)
+paper.bookmarks.insert(1)
+let restored = try JSONDecoder().decode(Paper.self, from: JSONEncoder().encode(paper))
+precondition(restored.summary.stars == 1 && restored.translated == 1)
+let long = String(repeating:"長いテキスト。🔭",count:2000)
+let chunks = TaskGroupPlan.chunks(long)
+precondition(chunks.joined() == long && chunks.allSatisfy { $0.utf8.count <= 3000 })
+precondition(ServiceAddress.parse("https://my.private.chatgpt.site/") != nil)
+for bad in ["http://my.chatgpt.site","https://abc.chatgpt.site@else.test","https://abc.chatgpt.site.evil.test","https://abc.chatgpt.site/api","https://abc.chatgpt.site?foo=1","https://abc.chatgpt.site:444"] {
+    precondition(ServiceAddress.parse(bad) == nil)
+}
+let empty = PaperParser.parse(["",""],title:"Scan")
+precondition(empty.count == 2 && empty.translatable == 0)
+print("Folio core tests passed")
+for path in CommandLine.arguments.dropFirst() {
+    let body = try String(contentsOfFile:path,encoding:.utf8)
+    let doc = PaperParser.parse(body.components(separatedBy:"\u{c}"),title:"fixture")
+    let target = Set(doc.chapters).subtracting(PaperParser.optionalSections)
+    let checks = TaskGroupPlan.make(.translate,for:doc,sections:target,onlyPage:false,brief:false)
+    precondition(checks.calls.allSatisfy { $0.text.utf8.count <= 3000 })
+    precondition(checks.parts.allSatisfy { !doc.passages[$0.index].isReference })
+    print("Fixture",doc.count,"pages",doc.translatable,"passages",doc.figures.count,"captions",doc.chapters)
+}
