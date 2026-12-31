@@ -10,6 +10,7 @@ async function executable(){
     const root=await new Promise(ok=>execFile(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-Command','Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1 -ExpandProperty InstallLocation'],{env,windowsHide:true,timeout:6000},(err,out)=>ok(err?'':out.trim())))
     if(root)dirs.unshift(path.join(root,'app/resources'))
   }else dirs.push('/opt/homebrew/bin','/usr/local/bin','/Applications/Codex.app/Contents/Resources')
+  if(process.platform==='darwin')dirs.push('/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS')
   return cached=dirs.map(d=>path.join(d,win?'codex.exe':'codex')).find(p=>fs.existsSync(p))
 }
 function run(bin,args,input,signal,timeout,image){
