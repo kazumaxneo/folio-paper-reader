@@ -284,6 +284,7 @@ const batchHome=(()=>{
            job.state='error';job.label='要確認';job.error=imp.showError(e)
            if(batchRun.needSetup(e)){interrupted=true;message('モデル・接続・予算を確認してから再開してください。');break}
          }finally{
+           if(job.book)radarProgress.end(job.book,job.state==='done'?'完了':job.state==='error'?'エラー':'停止')
            if(job.book)await rawFile(job).catch(()=>{})
            persist();paint()
          }

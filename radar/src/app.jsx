@@ -17,9 +17,11 @@ import "./meter.css"
 import "./layers.css"
 import "./bridge.css"
 
-createRoot(document.getElementById("root")).render(location.hash==="#cite"?<CiteWindow/>:
+createRoot(document.getElementById("root")).render(location.hash.split("?")[0]==="#cite"?<CiteWindow/>:
  <Readers><div className="workspace"><div className="desk-windows">
   <div className="desk-window" id="view-paper" data-view="active">
    <ActivityProvider tabId="tab-paper"><Paper/></ActivityProvider>
-  </div></div></div></Readers>);import "./library.css"
+  </div></div></div></Readers>);
+import "./library.css"
+import "./compact.css"
 

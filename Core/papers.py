@@ -130,6 +130,7 @@ def collect(topic, days, oa=False, limit=35):
                 title=title,
                 abstract=abstract,
                 date=date,
+                pubYear=str(a.get('pubYear') or date[:4]),
                 journal=ji.get("medlineAbbreviation")
                 or ji.get("title")
                 or a.get("source"),

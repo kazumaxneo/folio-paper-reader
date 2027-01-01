@@ -46,14 +46,15 @@ const jobs=(()=>{
    $('toggleLeft')?.classList.toggle('failed',all.some(x=>x.state==='エラー'))
  }
  function add(key,title,model,total=0,done=0,state='実行中',resume=null,allowOne=false){
-   const job={key,title,model,total,done,state,wasActive:state==='実行中',since:Date.now(),resume,allowOne}
-   list.set(key,job);draw()
+   const job={book:custom?.id,key,title,model,total,done,state,wasActive:state==='実行中',since:Date.now(),resume,allowOne}
+   list.set(key,job);radarProgress.job(job);draw()
    return (n,phase='実行中',note='')=>{
      if(job.skipped||list.get(key)!==job)return
      if(phase==='実行中')job.since=Date.now()
      job.done=n??job.done
      job.state=phase!=='エラー'&&job.total&&job.done>=job.total?'完了':phase
      job.note=note
+     radarProgress.job(job)
      if(phase==='停止'&&key!=='translate'&&!job.wasActive)job.resume=null
      if(phase==='実行中')job.wasActive=true
      draw()
@@ -70,13 +71,13 @@ const jobs=(()=>{
    if(!job)return
    if(!live(job)){
      if(job.state==='エラー'||job.state==='一時停止'){
-       job.state='停止';job.note='';draw()
+       job.state='停止';job.note='';radarProgress.job(job);draw()
        if(['translate','outline'].includes(key)&&job.resume&&custom&&!imp.busy())imp.dismiss()
      }
      return
    }
    if(job.state==='待機中'&&key!=='translate'){
-     job.state='停止';job.skipped=true;job.resume=null;draw();return
+     job.state='停止';job.skipped=true;job.resume=null;radarProgress.job(job);draw();return
    }
    if(key==='atlas')atlas.stop(pause)
    else if(key==='images')imp.stopImages(pause)

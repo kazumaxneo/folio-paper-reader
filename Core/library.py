@@ -5,6 +5,7 @@ import papers
 
 def defaults(d):
     d.setdefault('collections', [])
+    d.setdefault('manuscripts', [])
     d.setdefault('readingLog', {})
     d.setdefault('goal', 10)
     d.setdefault('pdfs', {})
@@ -47,26 +48,27 @@ def edit(d, body):
         n=int(body['value'])
         if not 1<=n<=999: raise ValueError('目標は1〜999本です。')
         d['goal']=n
-    elif op=='collection':
-        groups=d['collections']
+    elif op in ('collection','manuscript'):
+        groups=d['manuscripts' if op=='manuscript' else 'collections']
+        label='リスト' if op=='manuscript' else 'カテゴリー'
         name=str(body.get('name','')).strip()
         action=body['action']
         if action in ('new','rename'):
-            if not 1<=len(name)<=40: raise ValueError('カテゴリー名は1〜40文字です。')
-            if any(c['name'].casefold()==name.casefold() and c['id']!=body.get('id') for c in groups):
-                raise ValueError('同名のカテゴリーがあります。')
+            if not 1<=len(name)<=40: raise ValueError(label+'名は1〜40文字です。')
+            if any(c['name'].casefold()==name.casefold() and (action=='new' or c['id']!=body.get('id')) for c in groups):
+                raise ValueError('同名の'+label+'があります。')
         if action=='new':
             groups.append(dict(id=uuid.uuid4().hex, name=name, ids=ids))
         else:
             group=next((c for c in groups if c['id']==body['id']),None)
-            if not group: raise ValueError('カテゴリーが見つかりません。')
+            if not group: raise ValueError(label+'が見つかりません。')
             if action=='rename': group['name']=name
             elif action=='delete': groups.remove(group)
             elif action=='add': group['ids']=list(dict.fromkeys(group['ids']+ids))
             elif action=='remove':
                 excluded=set(ids)
                 group['ids']=[i for i in group['ids'] if i not in excluded]
-            else: raise ValueError('カテゴリー操作が不明です。')
+            else: raise ValueError(label+'の操作が不明です。')
     elif op=='preferences':
         settings(d,body['value'])
     else: raise ValueError('操作が不明です。')

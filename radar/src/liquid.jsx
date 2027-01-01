@@ -44,6 +44,7 @@ export function stopped() {
 }
 export function MotionButton() {
   const [paused, set] = useState(stopped);
+  useLayoutEffect(() => {document.documentElement.dataset.motion=paused?"off":"on"},[paused]);
   useLayoutEffect(() => {
     const sync = (e) => set(e.detail);
     window.addEventListener("desk-motion", sync);

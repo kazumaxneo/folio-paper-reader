@@ -146,8 +146,10 @@ const batchRun=(()=>{
      completedArt=plan.filter(s=>artRecords.has(s.key)).length
      return {total,translated,listed,skipped:loss.size,artTotal:plan.length,artDone:completedArt,missedArt}
    }
+   let textState='待機中',artState=options.art==='saved'?'':'待機中'
    function status(label){
      const counts=tally(),textWeight=plan.length?57:83
+     radarProgress.batch(book.id,counts,textState,artState)
      const progress=5+textWeight*completedText/((options.bullets?2:1)*total)+(lessonDone?3:0)+(plan.length?26*(completedArt+missedArt)/plan.length:0)
      report(label,Math.min(91,Math.floor(progress)),counts)
    }
@@ -173,6 +175,7 @@ const batchRun=(()=>{
    }
    signal.throwIfAborted()
    async function words(signal){
+   textState='実行中'
    for(const pack of packs){
      const p=rows[pack[0]].p
      status((options.bullets?'全文訳と箇条書き':'全文訳')+'　p. '+p)
@@ -193,6 +196,7 @@ const batchRun=(()=>{
    status(completedArt+missedArt<plan.length?'図解を生成中':'翻訳を保存済み')
    }
    async function artWork(signal){
+   if(artState)artState='実行中'
    let outage=''
    for(const slot of plan){
      if(artRecords.has(slot.key))continue
@@ -214,6 +218,7 @@ const batchRun=(()=>{
    else{await run(words);if(!firstError)await run(artWork)}
    if(firstError)throw firstError
    signal.throwIfAborted()
+   textState='完了';if(artState)artState='完了'
    status('HTMLを準備中')
    const pics=[]
    const art=plan.filter(s=>artRecords.has(s.key))

@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react'
 import {Pencil,Trash2,FolderPlus,Plus,CheckCheck,ChevronDown,BookMarked,ListChecks,Layers,ChevronRight,Settings2,BrainCircuit,Download,CalendarDays,RefreshCw,X,Check,ArrowRight,FileText,Sparkles,Folder,Files,Library,Inbox,Bookmark,NotebookPen,Image,Languages} from 'lucide-react'
 import {api,Modal,notice,fail,Busy} from './ui'
+import {Lens} from './lens'
 import {Meter} from './meter'
 import {publications} from './meter-data.mjs'
 import {useReaders} from './readers'
@@ -89,16 +90,18 @@ export function makeSections(rows,groups){
  if(rest.length)out.push({id:'other',name:'未分類',items:rest,color:'#697789'})
  return out
 }
+export const PAGE_SIZE=50
 export function Section({group:g,entry,select,checked}){
- const [limit,show]=useState(20)
+ const [limit,show]=useState(PAGE_SIZE)
  const [fold,toggle]=useState(false)
- return <div className="lib-group">
+ return <div className="lib-group gliding">
+  {!fold&&<Lens target=".entry.selected"/>}
   <div className="lib-group-label">
    <button onClick={()=>toggle(!fold)} aria-expanded={!fold}>{fold?<ChevronRight size={15}/>:<ChevronDown size={15}/>}<i className="dot" style={{background:g.color}}/><span className="cut">{g.name}</span><small>{g.items.length}</small></button>
    <button onClick={()=>select(g.items)}>{checked?'選択解除':'まとめて選択'}</button>
   </div>
   {!fold&&g.items.slice(0,limit).map(entry)}
-  {!fold&&g.items.length>limit&&<button className="btn" onClick={()=>show(n=>n+20)}>さらに表示（残り {g.items.length-limit} 件）</button>}
+  {!fold&&g.items.length>limit&&<button className="btn" onClick={()=>show(n=>n+PAGE_SIZE)}>さらに表示（残り {g.items.length-limit} 件）</button>}
  </div>
 }
 

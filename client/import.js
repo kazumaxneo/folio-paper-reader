@@ -854,9 +854,15 @@ const imp = (() => {
       artStatus='';pending=null;currentIndex=-1;running=false;refresh()
     }
   }
+  function translationCounts(){
+    const scope=sections(),all=[...scope.byRow.keys()],done=all.filter(r=>covered(r,scope)).length
+    const skipped=all.filter(r=>!translated(r)&&issue(r)).length
+    return {done,total:all.length,skipped}
+  }
   function restoreProgress(){
     if(!custom||offline||running||outline.busy())return
     const scope=sections(),all=[...scope.byRow.keys()],done=all.filter(r=>covered(r,scope)).length
+    radarProgress.saved(custom.id,{total:all.length,done,skipped:all.filter(r=>!translated(r)&&issue(r)).length})
     jobs.clear(true)
     const left=all.filter(r=>!translated(r)&&issue(r)).length
     if(left&&done+left===all.length){const t=jobs.add('translate','全文訳の処理',currentModelTitle(),all.length,all.length,'完了');t(all.length,'完了','翻訳済み '+done+' / '+all.length+' 区分。未訳 '+left+' 区分は原文を保持しました。');return}
@@ -903,7 +909,7 @@ const imp = (() => {
     return '<div class="toolDeck" aria-label="翻訳設定"><div class="toolsTitle"><span role="status">'+(running?'翻訳中':paused?'停止中':'翻訳')+' <b>'+progress+'</b></span>'+extra+'</div>'+
       flowControls(action)+sectionUI(scope,lock)+(warnings.length?'<ul role="status" class="toolNotices">'+warnings.map(w=>'<li>'+w+'</li>').join('')+'</ul>':'')+'</div>'
   }
-  return {paperChunks,targetLanguage:()=>languages[to],omitted:()=>sections().omitted,chooseSection,sectionButtons,scopeToggle:v=>scopeOpen=v,readFile,loadBook,splitText,showError,languages,batchLang:(a,b)=>{from=a;to=b;paused=false;stopped=false},checkSaved,promptFor,artBusy,drawingBlocked,stopImages:pause=>atlas.stop(pause),restoreProgress,dismiss,groups,group,viewMode,sameLanguage:()=>from===to,one,access,refresh,translated,languageChange,sourceLang:()=>from==='auto'?'und':from,library, job, start, pause, warnings, edit, historyHTML, history, openStored, busy:blocked}
+  return {paperChunks,targetLanguage:()=>languages[to],omitted:()=>sections().omitted,chooseSection,sectionButtons,scopeToggle:v=>scopeOpen=v,readFile,loadBook,splitText,showError,languages,batchLang:(a,b)=>{from=a;to=b;paused=false;stopped=false},checkSaved,promptFor,artBusy,drawingBlocked,stopImages:pause=>atlas.stop(pause),translationCounts,restoreProgress,dismiss,groups,group,viewMode,sameLanguage:()=>from===to,one,access,refresh,translated,languageChange,sourceLang:()=>from==='auto'?'und':from,library, job, start, pause, warnings, edit, historyHTML, history, openStored, busy:blocked}
 })()
 function lib() {return imp.library()}
 function jobHTML() {return imp.job()}

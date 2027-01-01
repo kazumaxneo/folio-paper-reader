@@ -1,3 +1,4 @@
+import {workIndex} from './folio-state.mjs'
 import {api} from './ui'
 
 export const key=p=>'radar:folio:'+p.uid
@@ -33,6 +34,7 @@ export async function exists(id){return !!id&&!!await read('index',id)}
 export async function indexBooks(papers){
  const ids=[...new Set(papers.map(bookId).filter(Boolean))]
  if(!ids.length)return {}
+ const work=await workIndex(ids)
  const books=await db('folio-local-articles'),art=await db('folio-art-v1')
  try{
   const tx=books?.transaction(['index','translations','source'])
@@ -44,7 +46,7 @@ export async function indexBooks(papers){
     tx&&result(tx.objectStore('translations').count(IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER]))),
     images&&result(images.count(IDBKeyRange.bound(['user.'+id,''],['user.'+id,'\uffff'])))
    ])
-   return [id,{book:!!book,queued:!!queued,translations:translations||0,figures:figures||0}]
+   return [id,{...work[id],book:!!book,queued:!!queued,translations:translations||0,figures:figures||0}]
   }))
   return Object.fromEntries(records)
  }finally{books?.close();art?.close()}

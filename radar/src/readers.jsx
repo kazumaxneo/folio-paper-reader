@@ -139,8 +139,8 @@ export function Readers({children}){
   let timer
   function sync(e){
    if(e.type==='message'&&(e.origin!==location.origin||e.data?.type!=='folio-persist'))return
-   if(e.type==='storage'&&!e.key?.startsWith('radar:folio:'))return
-   if(!timer)timer=setTimeout(()=>{refresh();timer=null},1000)
+   if(e.type==='storage'&&!/^(radar:(folio|progress):|folio\.(studyQueue|batchQueue)\.v1$)/.test(e.key||''))return
+   if(!timer)timer=setTimeout(()=>{refresh();timer=null},300)
   }
   const events=['message','storage','focus']
   events.forEach(k=>window.addEventListener(k,sync))

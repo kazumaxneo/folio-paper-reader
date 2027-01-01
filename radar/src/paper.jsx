@@ -1,6 +1,12 @@
 import {ReadPaper} from "./readers";
 import {bookId} from './books'
-import {views,tones as colors,useShelf,readIn,collections,Section,makeSections,News,Discovery,Folders} from './library'
+import {FolioBadges} from './folio-badges'
+import {paperStatus} from './folio-state.mjs'
+import {Lens} from './lens'
+import {Columns} from './columns'
+import {ReferenceShelf,ReferenceDialog,changeList,ListActions} from './references'
+import {BookPlus,ListMinus} from 'lucide-react'
+import {views,PAGE_SIZE,tones as colors,useShelf,readIn,collections,Section,makeSections,News,Discovery,Folders} from './library'
 import {Metrics,BatchBar} from './metrics'
 import {FolderPlus,Folder,CheckCheck,Settings,MoreHorizontal,Layers,ChevronDown} from 'lucide-react'
 import { Cite, WordTools, dragPaper } from "./word";
@@ -420,10 +426,11 @@ export default function Paper() {
   const [thin,weight]=useState(localStorage.getItem('radar:weight')||'light')
   function jump(target,param=''){
     navigate('feed');choose(target==='theme'?'all':target)
-    selectFolder(target==='folder'?param:'');pick(target==='theme'?param:'')
+    selectFolder((target==='folder'||target==='manuscript')?param:'');pick(target==='theme'?param:'')
     month(target==='read'&&param!==shelf.month?param:'');search('');toggle(false);limit('any');go(0);open('')
     if(target==='digest')order('digest')
-    else if(sort==='digest')order('rel')
+    else if(target==='manuscript')order('reference')
+    else if(sort==='digest'||sort==='reference')order('rel')
     if(target!=='all'&&layout!=='list')arrange('list')
   }
   const lastTry = useRef(0),
@@ -539,23 +546,29 @@ export default function Paper() {
     p.cache=d.pdfs[p.uid]
     p.progress=shelf.progress[bookId(p)]
     p.available=!!(p.cache||p.progress?.book||p.progress?.queued)
+    p.work=paperStatus(p.progress)
     p.results=!!(p.progress?.translations||p.progress?.figures)
     return p
   })||[],[d,shelf.progress])
   const live=all
   const {manual,themes}=useMemo(()=>collections(d,all),[d,all])
   const current=manual.find(c=>c.id===folder)
+  const byUid=new Map(all.map(p=>[p.uid,p]))
+  const lists=d?.manuscripts||[]
+  const manuscript=view==='manuscript'?lists.find(m=>m.id===folder):null
+  const sources=(manuscript?.ids||[]).map(id=>byUid.get(id)).filter(Boolean)
+  const refIndex=new Map(sources.map((p,i)=>[p.uid,i+1]))
+  const addReferences=ids=>display({type:'reference',ids,pick:true})
   const digestIds=new Map((d?.digest.ids||[]).map((id,i)=>[id,i]))
   const groups={
-    all,unread:all.filter(p=>!d.seen.includes(p.uid)),saved:all.filter(p=>d.saved.includes(p.uid)||d.notes[p.uid]),
+    manuscript:sources,all,unread:all.filter(p=>!d.seen.includes(p.uid)),saved:all.filter(p=>d.saved.includes(p.uid)||d.notes[p.uid]),
     tool:all.filter(p=>p.tool),read:all.filter(p=>readIn(d,p.uid,period||shelf.month)),
     pdf:all.filter(p=>p.available),results:all.filter(p=>p.results),digest:all.filter(p=>digestIds.has(p.uid)),
     folder:all.filter(p=>current?.members.has(p.uid))
   }
-  const title=topic||current?.name||(view==='read'&&period?period+' の読了':views.find(v=>v[0]===view)?.[1])||'文献'
+  const title=topic||manuscript?.name||current?.name||(view==='read'&&period?period+' の読了':views.find(v=>v[0]===view)?.[1])||'文献'
   const categories=p=>manual.filter(g=>g.members.has(p.uid))
   const picked=new Set(chosen)
-  const byUid=new Map(all.map(p=>[p.uid,p]))
   const selected=chosen.map(id=>byUid.get(id)).filter(Boolean)
   const checked=items=>items.length>0&&items.every(a=>picked.has(a.uid))
   const clear=ids=>select(v=>ids?v.filter(k=>!ids.includes(k)):[])
@@ -568,16 +581,16 @@ export default function Paper() {
     .filter(
       (p) =>
         (!oa || p.oa) &&
-        (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='unfiled'&&!categories(p).length)) &&
+        (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='active'&&p.work.live)||(only==='pending'&&p.work.waiting)||(only==='partial'&&p.work.partial)||(only==='complete'&&p.work.finished)||(only==='readyText'&&p.work.tx.style==='done')||(only==='readyArt'&&p.work.pic.style==='done')||(only==='unfiled'&&!categories(p).length)) &&
         (!topic || p.topics.includes(topic)) &&
-        [p.title, p.doi, p.journal, p.authors, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name)]
+        [p.title, p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name)]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()),
     )
     .sort(
       (a, b) =>
-        (sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
+        (sort==="reference"?refIndex.get(a.uid)-refIndex.get(b.uid):sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
           ? (d.ratings?.[b.uid]?.score ?? -1) -
             (d.ratings?.[a.uid]?.score ?? -1)
           : sort === "rel"
@@ -586,9 +599,9 @@ export default function Paper() {
         b.date.localeCompare(a.date) ||
         a.title.localeCompare(b.title),
     );
-  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / 20) - 1));
+  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
   const sections=layout==='list'?null:makeSections(rows,layout==='theme'?themes:manual)
-  const shown=sections?rows:rows.slice(start*20,start*20+20)
+  const shown=sections?rows:rows.slice(start*PAGE_SIZE,(start+1)*PAGE_SIZE)
   const p =
     (view === "unread" && id && live.find((item) => item.uid === id)) ||
     shown.find((p) => p.uid === id) ||
@@ -599,7 +612,7 @@ export default function Paper() {
   }, [topic, view, q, sort, oa, folder, period, layout, only]);
   useEffect(() => {
     list.current?.scrollTo(0, 0);
-  }, [start, topic, view, q, sort, oa]);
+  }, [start, topic, view, q, sort, oa, folder, period, layout, only]);
   function output() {
     csv(
       "PaperRadar.csv",
@@ -607,6 +620,7 @@ export default function Paper() {
         title: p.title,
         authors: p.authors,
         date: p.date,
+        publication_year: p.pubYear||p.date.slice(0,4),
         journal: p.journal,
         doi: p.doi,
         url: p.url,
@@ -636,7 +650,7 @@ export default function Paper() {
             "TI  - " + p.title,
             ...p.authors.split(", ").map((a) => "AU  - " + a),
             "JO  - " + p.journal,
-            "PY  - " + p.date.slice(0, 4),
+            "PY  - " + (p.pubYear||p.date.slice(0, 4)),
             "DO  - " + p.doi,
             "UR  - " + p.url,
             "AB  - " + p.abstract,
@@ -647,6 +661,10 @@ export default function Paper() {
     );
   }
   function entry(a){
+   const first=(a.authors||'').split(/[,;，；]/)[0].trim().replace(/\.$/,'')||'著者不明'
+   const year=String(a.pubYear||a.date||'').match(/^\d{4}/)?.[0]||'年不明'
+   const tags=[...categories(a).map(c=>c.name),...a.topics]
+   const rating=d.ratings?.[a.uid]
    const done=shelf.readIds.has(a.uid),selected=p?.uid===a.uid
    return (<article
                   tabIndex={0}
@@ -665,44 +683,29 @@ export default function Paper() {
                     if (!d.seen.includes(a.uid)) patch("seen", a.uid, true);
                   }}
                 >
-                  <div className="row">
-                    <input type="checkbox" aria-label={'選択 '+a.title} checked={picked.has(a.uid)} onClick={e=>e.stopPropagation()} onChange={()=>mark([a])}/>
-                    <span className="points" title="語句の一致に基づく目安">
-                      一致度 <b>{a.score}</b>
-                    </span>
-                    {d.ratings?.[a.uid] && (
-                      <span className="points">
-                        <Sparkles size={12} /> AI{" "}
-                        <b>{d.ratings[a.uid].score}</b>
-                      </span>
-                    )}
-                    <span className="cut muted grow">{a.journal}</span>
-                    <small>{a.date}</small>
-                    {badge(d.saved.includes(a.uid), () =>
-                      patch("saved", a.uid, !d.saved.includes(a.uid)),
-                    )}
+                  <input type="checkbox" aria-label={'選択 '+a.title} checked={picked.has(a.uid)} onClick={e=>e.stopPropagation()} onChange={()=>mark([a])}/>
+                  {manuscript&&<small className="ref-num">{refIndex.get(a.uid)}</small>}
+                  <div className="paper-lines">
+                    <h3 title={a.title}>{!d.seen.includes(a.uid)&&<i className="dot"/>}{a.title}</h3>
+                    <div className="paper-sub"><div className="paper-meta">
+                     <span className="paper-author cut" title={'筆頭著者　'+first}>{first}</span>
+                     <time title={'出版年　'+year+'　初回公開 '+a.date}>{year}</time>
+                     <span className="paper-journal cut" title={a.journal}>{a.journal}</span>
+                     <span className="paper-score" title="検索語との一致度">一致 {a.score}</span>
+                     {rating&&<span className="paper-score">AI {rating.score}</span>}
+                     {done&&<span className="pill mint"><CheckCheck size={12}/>読了</span>}
+                     {a.available&&<span className="pill pdf-label">PDF</span>}
+                     {a.oa&&<span className="pill mint">OA</span>}
+                     {a.tool&&<span className="pill yellow">ブログ候補</span>}
+                     {d.summaries[a.uid]&&<Sparkles className="accent" size={13}/>}
+                     {!!tags.length&&<span className="paper-topics cut" title={tags.join(' / ')}>{tags.join(' · ')}</span>}
+                    </div><FolioBadges paper={a}/></div>
                   </div>
-                  <h3>
-                    {!d.seen.includes(a.uid) && <i className="dot" />}
-                    {a.title}
-                  </h3>
-                  <div className="row wrap">
-                    {done&&<span className="pill mint"><CheckCheck size={13}/> 読了</span>}
-                    {a.available&&<span className="pill pdf-label">PDF</span>}
-                    {a.progress?.translations>0&&<span className="pill result-label">訳 {a.progress.translations}区分</span>}
-                    {a.progress?.figures>0&&<span className="pill result-label">図 {a.progress.figures}枚</span>}
-                    {categories(a).map(c=><span className="pill group-label" key={c.id}>{c.name}</span>)}
-                    {a.topics.map((t) => (
-                      <span className="pill neutral" key={t}>
-                        {t}
-                      </span>
-                    ))}
-                    {a.oa && <span className="pill mint">OA</span>}
-                    {a.tool && <span className="pill yellow">ブログ候補</span>}
-                    {d.summaries[a.uid] && (
-                      <Sparkles className="accent" size={15} />
-                    )}
-                    <Cite paper={a} compact />
+                  <div className="paper-actions">
+                   {badge(d.saved.includes(a.uid),()=>patch("saved",a.uid,!d.saved.includes(a.uid)))}
+                   {manuscript?<button className="icon" title="このリストから外す" onClick={e=>{e.stopPropagation();changeList(shelf.change,'remove',manuscript,[a.uid])}}><ListMinus size={16}/></button>
+                    :<button className="icon" title="参考文献リストに追加" onClick={e=>{e.stopPropagation();addReferences([a.uid])}}><BookPlus size={16}/></button>}
+                   <Cite paper={a} compact/>
                   </div>
                 </article>)
   }
@@ -724,6 +727,11 @@ export default function Paper() {
           <h3>整理と読了</h3><p>「カテゴリー」の＋でグループを作れます。複数の論文にチェックを入れて「分類」から追加できます。左のカテゴリーへのドラッグにも対応しています。「カテゴリー別」「テーマ別」では複数に属する論文が各見出しに表示されます。合計と選択は重複を除きます。</p>
           <p>「読了にする」で今月の読了数に加算されます。グラフの月を押すとその月に読んだ論文が開きます。設定から目標を調整できます。</p>
           <h3>AI新着と一括翻訳</h3><p>「AI新着」で期間や上限を設定し、取得した論文を選択して「Folioで一括翻訳」を押します。既存の待機分と一緒に登録されるため、Folioの開始ボタンを押す前に対象とモデルを確認してください。</p>
+          <h3>原稿ごとの参考文献</h3>
+          <p>左下の「参考文献リスト」の＋で原稿名を入力し、中央の論文をドラッグします。チェックした複数の論文も一緒に追加できます。リストを開くと登録順で表示し、全件のコピー、TXT保存、Word用の引用リストが使えます。「このリストから外す」で元の文献や訳文は消えません。</p>
+          <p>左右の境界をドラッグするか、境界を選んで左右キーで幅を調整します。ダブルクリックまたはEnterでその側の幅を元に戻します。</p>
+          <h3>Folioの進み具合</h3>
+          <p>各行に翻訳と図解の状態を表示します。「すべて完了」は、翻訳対象の区分と依頼した図解がすべて保存された状態です。未訳、生成漏れ、中断は別に表示します。旧版で対象数が記録されていない場合は、確認できる保存数を表示します。</p>
           <h3>保存と書き出し</h3>
           <p>
             論文をクリックすると未読から外れます。読了には数えません。しおりか自分のメモが付いている論文は保存済みに残ります。表示条件に一致する全ページをCSVまたはRISで保存できます。
@@ -775,7 +783,10 @@ export default function Paper() {
       ) : (
         <main data-weight={thin} data-pane={pane}>
           <nav className="mini-tabs" aria-label="表示エリア">{[['side','ライブラリ'],['feed','文献一覧'],['read','詳細・読了']].map(([id,n])=><button key={id} aria-pressed={pane===id} onClick={()=>navigate(id)}>{n}</button>)}</nav>
-          <aside className="pane paperleft scroll">
+          <Columns/>
+          <aside className="pane paperleft" id="library-navigation">
+           <div className="library-scroll scroll">
+            <Lens target=".nav.on"/>
             <h4>ライブラリ</h4>
             {views.map(([k, label, I]) => (
               <button
@@ -841,6 +852,8 @@ export default function Paper() {
                 検索対象 {d.days}日間
               </small>
             </div>
+           </div>
+           <ReferenceShelf lists={lists} active={manuscript?.id} display={display} jump={jump} dragging={dragging} change={shelf.change}/>
           </aside>
           <section className="center feed">
             <div className="row between">
@@ -876,6 +889,7 @@ export default function Paper() {
                 </Menu>
               </div>
             </div>
+            {manuscript&&<ListActions list={manuscript} items={sources}/>}
             {shelf.status.running&&<div className="lib-running row"><Busy text={shelf.status.phase}/><small>{shelf.status.total?shelf.status.done+' / '+shelf.status.total:''}</small><span className="grow"/><button className="btn" onClick={shelf.stop}>停止</button></div>}
             {view==='digest'&&<News d={d} shelf={shelf} settings={()=>display({type:'news'})}/>}
             <div className="row filters wrap">
@@ -884,7 +898,7 @@ export default function Paper() {
                 <input
                   value={q}
                   onChange={(e) => search(e.target.value)}
-                  placeholder="タイトル・抄録・著者を検索"
+                  placeholder="タイトル・抄録・著者・年を検索"
                 />
               </label>
               <label className="check">
@@ -901,6 +915,7 @@ export default function Paper() {
                 onChange={(e) => order(e.target.value)}
               >
                 {view==='digest'&&<option value="digest">取得順</option>}
+                {manuscript&&<option value="reference">登録順</option>}
                 <option value="rel">一致度順</option>
                 <option value="ai">AI評価順</option>
                 <option value="new">新着順</option>
@@ -912,7 +927,7 @@ export default function Paper() {
               <option value="list">一覧表示</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
              </select>
              <select aria-label="保存状態" value={only} onChange={e=>limit(e.target.value)}>
-              <option value="any">すべての状態</option><option value="pdf">PDFあり</option><option value="missing">PDFなし</option><option value="todo">訳文・図解なし</option><option value="translated">訳文あり</option><option value="art">図解あり</option><option value="unfiled">未分類</option>
+              <option value="any">すべての状態</option><option value="active">処理中</option><option value="pending">一括処理待ち</option><option value="partial">途中・要確認</option><option value="readyText">翻訳完了</option><option value="readyArt">図解完了</option><option value="complete">すべて完了</option><option value="pdf">PDFあり</option><option value="missing">PDFなし</option><option value="todo">訳文・図解なし</option><option value="translated">訳文あり</option><option value="art">図解あり</option><option value="unfiled">未分類</option>
              </select>
              <span className="grow"/>
              {!selected.length&&<button disabled={!rows.length} className="batch-intro" title="複数の論文にチェックを付けると一括翻訳できます" onClick={()=>{if(rows.length)mark(rows.slice(0,10));else notice('論文がありません。')}}><ListFilter size={14}/>先頭{Math.min(rows.length,10)}件を選択</button>}
@@ -920,11 +935,12 @@ export default function Paper() {
               <option value="light">細字</option><option value="regular">標準</option>
              </select>
             </div>
-            <BatchBar papers={selected} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
+            <BatchBar papers={selected} reference={()=>addReferences(chosen)} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
             {(d.errors.length > 0 || err) && (
               <p className="hint error">{err || d.errors.join(" ")}</p>
             )}
-            <div className="scroll grow" ref={list}>
+            <div className={'scroll grow paper-list'+(!sections?' gliding':'')} ref={list}>
+              {!sections&&<Lens target=".entry.selected"/>}
               {sections?sections.map(g=><Section key={g.id} group={g} select={mark} checked={checked(g.items)} entry={entry}/>):shown.map(entry)}
               {!rows.length && (
                 <div className="empty">
@@ -933,7 +949,7 @@ export default function Paper() {
                   ) : (
                     <>
                       <BookOpen size={32} />
-                      条件に一致する論文がありません。
+                      {manuscript&&!sources.length?<><span>この原稿の参考文献を集めましょう。</span><button className="btn" onClick={()=>jump('all')}>すべての論文から選ぶ</button></>:'条件に一致する論文がありません。'}
                     </>
                   )}
                 </div>
@@ -942,22 +958,23 @@ export default function Paper() {
             {!sections&&<Pager
               page={start}
               count={rows.length}
-              size={20}
+              size={PAGE_SIZE}
               go={(v) => {
                 open("");
                 go(v);
               }}
             />}
           </section>
-          <aside className="pane scroll reading">
+          <aside className="pane scroll reading" id="paper-details">
             <Metrics d={d} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
             {p&&<div className="lib-file-actions row wrap">
              <button aria-pressed={shelf.readIds.has(p.uid)} onClick={()=>shelf.mark([p.uid],!shelf.readIds.has(p.uid))}><CheckCheck size={16}/>{shelf.readIds.has(p.uid)?'今月読了済み':'読了にする'}</button>
              <button onClick={()=>display({type:'folders',ids:[p.uid]})}><FolderPlus size={15}/>分類{categories(p).length?' '+categories(p).length:''}</button>
              {!!d.seen.includes(p.uid)&&<button onClick={()=>patch('seen',p.uid,false)}>未読に戻す</button>}
             </div>}
+            {p&&!p.work.idle&&<FolioBadges paper={p} detail/>}
             {p && <ReadPaper key={"open:"+p.uid} paper={p}/>}
-            <WordTools paper={p} />
+            <WordTools paper={p} manuscript={manuscript?.id} />
             {p ? (
               <Detail
                 key={p.uid}
@@ -974,6 +991,7 @@ export default function Paper() {
               </div>
             )}
           </aside>
+          {panel?.type==='reference'&&<ReferenceDialog panel={panel} lists={lists} change={shelf.change} close={()=>display(null)} deleted={id=>{if(manuscript?.id===id)jump('all')}}/>}
           {panel?.type==='folders'&&<Folders d={d} ids={panel.ids} change={shelf.change} close={()=>display(null)} jump={id=>id?jump('folder',id):jump('all')}/>}
           {panel?.type==='news'&&<Discovery d={d} shelf={shelf} close={()=>display(null)} jump={()=>jump('digest')}/>}
           {settings && <Config d={d} close={() => edit(false)} save={update} />}

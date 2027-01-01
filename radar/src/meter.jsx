@@ -110,7 +110,7 @@ function Dial({ large }) {
         stretch +
         ",1)";
       Array.from(ticks.current.children).forEach((el, i) =>
-        el.setAttribute("stroke", i * 2 <= n && n > 0 ? "#f78a47" : "#cbc9d3"),
+        el.setAttribute("stroke", i * 2 <= n && n > 0 ? "#287ad6" : "#cbc9d3"),
       );
     }
     document.documentElement.style.setProperty("--glow", value / 100);
@@ -182,8 +182,8 @@ function Dial({ large }) {
       >
         <defs>
           <linearGradient id={id}>
-            <stop stopColor="#ffbb50" />
-            <stop offset="1" stopColor="#ff6149" />
+            <stop stopColor="#54c8ff" />
+            <stop offset="1" stopColor="#2159db" />
           </linearGradient>
         </defs>
         <g ref={ticks} strokeWidth={large ? 1.8 : 3}>

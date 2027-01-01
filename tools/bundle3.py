@@ -1,7 +1,8 @@
 """Run from repository root with verified v2.2.1 archives and Python builds one directory up."""
 from pathlib import Path
-import zipfile,hashlib,tarfile
-out=Path('../release')
+import zipfile,hashlib,tarfile,json
+version=json.loads(Path('package.json').read_text(encoding='utf8'))['version']
+out=Path('../release'+''.join(version.split('.')[:2]))
 out.mkdir(exist_ok=True)
 def sha(file):return hashlib.sha256(file.read_bytes()).hexdigest()
 sums=[]
@@ -9,7 +10,7 @@ for line in Path('../SHA256SUMS.txt').read_text().splitlines():
     digest,name=line.split()
     base=Path('..')/name
     assert sha(base)==digest
-    target=out/name.replace('2.2.1','3.0.0')
+    target=out/name.replace('2.2.1',version)
     mac='macOS' in name
     with zipfile.ZipFile(base) as src,zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
         for i in src.infolist():

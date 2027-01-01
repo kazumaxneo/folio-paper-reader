@@ -84,7 +84,8 @@ export function Cite({ paper, compact = false }) {
     </button>
   );
 }
-export function WordTools({ paper, mini = false }) {
+export function WordTools({ paper, mini = false, manuscript }) {
+  const href = "/paper#cite" + (manuscript ? "?list=" + encodeURIComponent(manuscript) : "");
   const [origin, open] = useState(null);
   return (
     <div className="word-strip">
@@ -99,14 +100,14 @@ export function WordTools({ paper, mini = false }) {
       {!mini && (
         <a
           className="word-setup launch-cites"
-          href="/paper#cite"
+          href={href}
           target="_blank"
           rel="noopener"
           title="Wordと並べる引用リストを別ウィンドウで開く"
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const popup = window.open(
-              "/paper#cite",
+              href,
               "PaperRadarCitations",
               "popup,width=472,height=780,resizable=yes,scrollbars=yes",
             );
@@ -135,7 +136,16 @@ export function WordTools({ paper, mini = false }) {
   );
 }
 
+function requestedList() {
+  return new URLSearchParams(location.hash.split("?")[1]).get("list") || "";
+}
 export function CiteWindow() {
+  const [listId, chooseList] = useState(requestedList);
+  function switchList(id) {
+    chooseList(id);
+    query("");
+    filter(false);
+  }
   const [data, set] = useState(null),
     [q, query] = useState(""),
     [saved, filter] = useState(false),
@@ -157,6 +167,10 @@ export function CiteWindow() {
   useEffect(() => {
     document.title = "引用リスト · Paper Radar";
     load();
+    const navigate = () => { switchList(requestedList()); load(); };
+    const sync = e => { if (e.key === "radar:manuscripts") load(); };
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("storage", sync);
     let t;
     const update = (e) => {
       tell(e.detail.msg);
@@ -167,17 +181,24 @@ export function CiteWindow() {
     const ping = setInterval(() => fetch("/ping").catch(() => {}), 40000);
     return () => {
       window.removeEventListener("notify", update);
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("storage", sync);
       clearTimeout(t);
       clearInterval(ping);
     };
   }, []);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = 0;
-  }, [q, saved]);
-  const list = (data?.papers || []).filter(
+  }, [q, saved, listId]);
+  const manuscripts = data?.manuscripts || [];
+  const current = manuscripts.find(m => m.id === listId);
+  const papers = data?.papers || [];
+  const byId = new Map(papers.map(p => [p.uid, p]));
+  const source = listId ? (current?.ids || []).map(id => byId.get(id)).filter(Boolean) : papers;
+  const list = source.filter(
     (p) =>
       (!saved || data.saved.includes(p.uid) || data.notes[p.uid]) &&
-      [p.title, p.authors, p.journal, p.date, p.pmid, p.doi]
+      [p.title, p.authors, p.journal, p.date, p.pubYear, p.pmid, p.doi]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -193,6 +214,15 @@ export function CiteWindow() {
           <WordTools paper={list[0]} mini />
         </div>
         <p>「引用」をWordへドラッグ、またはクリックでコピー</p>
+        <select className="cite-source" aria-label="参考文献リスト" value={listId} onChange={e => {
+          const id=e.target.value;
+          history.replaceState(null,"","#cite"+(id?"?list="+encodeURIComponent(id):""));
+          switchList(id);
+        }}>
+          <option value="">すべての論文</option>
+          {listId && !current && <option disabled value={listId}>{data ? "削除されたリスト" : "読み込み中…"}</option>}
+          {manuscripts.map(m => <option key={m.id} value={m.id}>{m.name}（{m.ids.length}件）</option>)}
+        </select>
         <label className="search">
           <Search size={17} />
           <input
@@ -235,7 +265,7 @@ export function CiteWindow() {
           <article key={p.uid} draggable onDragStart={(e) => dragPaper(e, p)}>
             <div className="row between">
               <b>
-                {p.authors?.split(",")[0] || p.journal}　{p.date?.slice(0, 4)}
+                {p.authors?.split(",")[0] || p.journal}　{p.pubYear||p.date?.slice(0, 4)}
               </b>
               <Cite paper={p} compact />
             </div>

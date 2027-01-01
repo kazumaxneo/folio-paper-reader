@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {CalendarDays,ChevronRight,Library,FolderPlus,CheckCheck,ArrowDownToLine,Settings2,X,Languages,BookOpen,FileCheck,ChartNoAxesColumn} from 'lucide-react'
+import {Lens} from './lens'
 import {Meter} from './meter'
 import {publications} from './meter-data.mjs'
 import {Modal,notice,fail} from './ui'
@@ -24,7 +25,7 @@ export function Metrics({shelf,d,rows,all,manual,themes,jump}){
  const unique=new Set(cats.flatMap(c=>[...c.members])).size
  const largest=Math.max(1,...cats.map(c=>c.members.size))
  return <div className="lib-metrics">
- <div className="lib-segments" aria-label="統計の種類">{['読了','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>{pick(x);localStorage.setItem('radar:metric',x)}}>{x}</button>)}</div>
+ <div className="lib-segments" aria-label="統計の種類"><Lens target="button[aria-pressed=true]"/>{['読了','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>{pick(x);localStorage.setItem('radar:metric',x)}}>{x}</button>)}</div>
  {tab==='読了'?<div className="lib-graph">
   <Ring n={shelf.readIds.size} total={d.goal} label="今月の読了" caption={'目標 '+d.goal+' 本'} onClick={()=>jump('read')}/>
   <div className="lib-stats">
@@ -47,7 +48,7 @@ export function Metrics({shelf,d,rows,all,manual,themes,jump}){
  </div></Modal>}
  </div>
 }
-export function BatchBar({papers,clear,organize,shelf}){
+export function BatchBar({papers,clear,organize,reference,shelf}){
  const {enqueue}=useReaders()
  const [preview,review]=useState(false)
  const [job,set]=useState(null),ctrl=useRef(null)
@@ -86,6 +87,7 @@ export function BatchBar({papers,clear,organize,shelf}){
     {papers.map(p=><div className="row" key={p.uid}><span className="grow">{p.title}</span><button className="btn" onClick={()=>{if(papers.length===1)review(false);clear([p.uid])}}>外す</button></div>)}
     <button className="primary" onClick={()=>review(false)}>確認</button>
    </div></Modal>}
+   <button className="btn" onClick={reference}><BookOpen size={15}/>参考文献に追加</button>
    <button className="btn" onClick={organize}><FolderPlus size={15}/>分類</button>
    <button className="btn" onClick={()=>shelf.mark(papers.filter(p=>!shelf.readIds.has(p.uid)).map(p=>p.uid),true)} disabled={papers.every(p=>shelf.readIds.has(p.uid))}><CheckCheck size={15}/>読了</button>
    <button className="primary" onClick={begin}><Languages size={16}/>Folioで一括翻訳</button>

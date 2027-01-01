@@ -24,7 +24,7 @@ export function citation(p) {
   const title = clean(p.title),
     journal = clean(p.journal),
     authors = clean(p.authors);
-  const year = clean(p.date).match(/^\d{4}/)?.[0] || "";
+  const year = clean(p.pubYear||p.date).match(/^\d{4}/)?.[0] || "";
   const doi = clean(p.doi).replace(
     /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i,
     "",
