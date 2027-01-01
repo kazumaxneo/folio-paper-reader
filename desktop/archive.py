@@ -6,7 +6,7 @@ out.mkdir(exist_ok=True)
 def archive(platform):
     mac=platform.startswith('macOS')
     folder=Path('.build')/platform/('Folio.app' if mac else 'Folio')
-    archive=out/('Folio-3.2.0-'+platform+'.zip')
+    archive=out/('Folio-3.2.1-'+platform+'.zip')
     subprocess.run(['ditto','-c','-k','--norsrc','--keepParent',folder,archive],check=True)
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
@@ -17,7 +17,7 @@ def archive(platform):
                 data=z.read(name)
                 assert name.endswith('/certifi/cacert.pem') and b'BEGIN CERTIFICATE' in data and b'PRIVATE KEY' not in data
         prefix='Folio.app/Contents/Resources/app/' if mac else 'Folio/resources/app/'
-        assert json.loads(z.read(prefix+'package.json'))['version']=='3.2.0'
+        assert json.loads(z.read(prefix+'package.json'))['version']=='3.2.1'
         assert z.read(prefix+'Core/dist/radar.js')==Path('Core/dist/radar.js').read_bytes()
         assert z.read(prefix+'main.cjs')==Path('desktop/main.cjs').read_bytes()
         assert ('Folio.app/Contents/MacOS/Folio' if mac else 'Folio/Folio.exe') in names

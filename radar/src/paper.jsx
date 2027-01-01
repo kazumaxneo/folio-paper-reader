@@ -9,6 +9,7 @@ import {Columns} from './columns'
 import {ReferenceShelf,ReferenceDialog,changeList,ListActions} from './references'
 import {BookPlus,ListMinus} from 'lucide-react'
 import {views,PAGE_SIZE,tones as colors,useShelf,readIn,collections,Section,makeSections,News,Discovery,Folders} from './library'
+import {TranslatePanel} from './translate-panel'
 import {Metrics,BatchBar} from './metrics'
 import {FolderPlus,Folder,CheckCheck,Settings,MoreHorizontal,Layers,ChevronDown} from 'lucide-react'
 import { Cite, WordTools, dragPaper } from "./word";
@@ -424,10 +425,12 @@ export default function Paper() {
    const ids=dragging.current;dragging.current=null
    if(await shelf.change('collection',{action:'add',id:g.id,ids}))notice('「'+g.name+'」に整理しました。')
   }
-  const [folder,selectFolder]=useState(saved.folder??''),[panel,display]=useState(null),[chosen,select]=useState([])
+  const [folder,selectFolder]=useState(saved.folder??''),[panel,display]=useState(null),[chosen,select]=useState(Array.isArray(saved.chosen)?saved.chosen:[])
   const [period,month]=useState(saved.period??''),[layout,arrange]=useState(saved.layout||localStorage.getItem('radar:layout')||'list')
   const [only,limit]=useState(saved.only??'any')
-  const [thin,weight]=useState(localStorage.getItem('radar:weight')||'light')
+  const [thin,weight]=useState(localStorage.getItem('radar:weight32')||'bold')
+  const [listSize,resize]=useState(()=>Math.min(24,Math.max(12,Number(localStorage.getItem('radar:listSize'))||15)))
+  function sizeTo(n){resize(n);localStorage.setItem('radar:listSize',String(n))}
   function jump(target,param=''){
     filter({});navigate('feed');choose(target==='theme'?'all':target)
     selectFolder((target==='folder'||target==='manuscript')?param:'');pick(target==='theme'?param:'')
@@ -614,8 +617,8 @@ export default function Paper() {
   useEffect(()=>{
     if(!d)return
     if((view==='manuscript'&&!manuscript)||(view==='folder'&&!current)||(topic&&!themes.some(g=>g.name===topic))){jump('all');return}
-    localStorage.setItem('folio:library32',JSON.stringify({view,folder,topic,q,fields,sort,oa,layout,only,id,page,period}))
-  },[d,view,folder,topic,q,fields,sort,oa,layout,only,id,page,period])
+    localStorage.setItem('folio:library32',JSON.stringify({view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen}))
+  },[d,view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen])
   useEffect(() => {
     if(!mounted.current){mounted.current=true;return}
     go(0);
@@ -760,7 +763,7 @@ export default function Paper() {
           </p>
           <h3>整理と読了</h3><p>「カテゴリー」の＋でグループを作れます。複数の論文にチェックを入れて「分類」から追加できます。左のカテゴリーへのドラッグにも対応しています。「カテゴリー別」「テーマ別」では複数に属する論文が各見出しに表示されます。合計と選択は重複を除きます。</p>
           <p>「読了にする」で今月の読了数に加算されます。グラフの月を押すとその月に読んだ論文が開きます。設定から目標を調整できます。</p>
-          <h3>AI新着と一括翻訳</h3><p>「AI新着」で期間や上限を設定し、取得した論文を選択して「Folioで一括翻訳」を押します。既存の待機分と一緒に登録されるため、Folioの開始ボタンを押す前に対象とモデルを確認してください。</p>
+          <h3>AI新着と一括翻訳</h3><p>「AI新着」で期間や上限を設定し、取得した論文を選択して右の「全文翻訳」で選択した論文だけを順番に翻訳できます。作図も含める場合は「バッチ設定へ」を押します。既存の待機分と一緒に登録されるため、Folioの開始ボタンを押す前に対象とモデルを確認してください。</p>
           <h3>原稿ごとの参考文献</h3>
           <p>左下の「参考文献リスト」の＋で原稿名を入力し、中央の論文をドラッグします。チェックした複数の論文も一緒に追加できます。リストを開くと登録順で表示し、全件のコピー、TXT保存、Word用の引用リストが使えます。「このリストから外す」で元の文献や訳文は消えません。</p>
           <p>左右の境界をドラッグするか、境界を選んで左右キーで幅を調整します。ダブルクリックまたはEnterでその側の幅を元に戻します。</p>
@@ -816,7 +819,7 @@ export default function Paper() {
         <div className="empty">{err || <Busy text="読み込み中…" />}</div>
       ) : (
         <main data-weight={thin} data-pane={pane}>
-          <nav className="mini-tabs" aria-label="表示エリア">{[['side','ライブラリ'],['feed','文献一覧'],['read','詳細・読了']].map(([id,n])=><button key={id} aria-pressed={pane===id} onClick={()=>navigate(id)}>{n}</button>)}</nav>
+          <nav className="mini-tabs" aria-label="表示エリア">{[['side','ライブラリ'],['feed','文献一覧'],['read','翻訳・詳細']].map(([id,n])=><button key={id} aria-pressed={pane===id} onClick={()=>navigate(id)}>{n}</button>)}</nav>
           <Columns/>
           <aside className="pane paperleft" id="library-navigation">
            <div className="library-scroll scroll">
@@ -971,15 +974,20 @@ export default function Paper() {
              </select>
              <span className="grow"/>
              {!selected.length&&<button disabled={!rows.length} className="batch-intro" title="複数の論文にチェックを付けると一括翻訳できます" onClick={()=>{if(rows.length)mark(rows.slice(0,10));else notice('論文がありません。')}}><ListFilter size={14}/>先頭{Math.min(rows.length,10)}件を選択</button>}
-             <select aria-label="タイトルの太さ" value={thin} onChange={e=>{weight(e.target.value);localStorage.setItem('radar:weight',e.target.value)}}>
-              <option value="light">細字</option><option value="regular">標準</option>
+             <div className="list-scale" role="group" aria-label="一覧の文字サイズ">
+              <button aria-label="一覧を縮小" disabled={listSize<=12} onClick={()=>sizeTo(listSize-1)}>−</button>
+              <button title="標準の15pxに戻す" onClick={()=>sizeTo(15)}>{listSize}px</button>
+              <button aria-label="一覧を拡大" disabled={listSize>=24} onClick={()=>sizeTo(listSize+1)}>＋</button>
+             </div>
+             <select aria-label="タイトルの太さ" value={thin} onChange={e=>{weight(e.target.value);localStorage.setItem('radar:weight32',e.target.value)}}>
+              <option value="bold">太字</option><option value="light">細字</option><option value="regular">標準</option>
              </select>
             </div>
             <BatchBar papers={selected} reference={()=>addReferences(chosen)} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
             {(d.errors.length > 0 || err) && (
               <p className="hint error">{err || d.errors.join(" ")}</p>
             )}
-            <div className={'scroll grow paper-list'+(!sections?' gliding':'')} ref={list}>
+            <div style={{'--list-size':listSize+'px'}} className={'scroll grow paper-list'+(!sections?' gliding':'')} ref={list}>
               {!sections&&<Lens target=".entry.selected"/>}
               {sections?sections.map(g=><Section key={g.id} group={g} select={mark} checked={checked(g.items)} entry={entry}/>):shown.map(entry)}
               {!rows.length && (
@@ -1006,6 +1014,7 @@ export default function Paper() {
             />}
           </section>
           <aside className="pane scroll reading" id="paper-details">
+            <TranslatePanel papers={selected} current={p}/>
             <Metrics d={d} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
             {p&&<div className="lib-file-actions row wrap">
              <button aria-pressed={shelf.readIds.has(p.uid)} onClick={()=>shelf.mark([p.uid],!shelf.readIds.has(p.uid))}><CheckCheck size={16}/>{shelf.readIds.has(p.uid)?'今月読了済み':'読了にする'}</button>

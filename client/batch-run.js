@@ -129,13 +129,13 @@ const batchRun=(()=>{
    if(!estimateOnly)store('folio.lang.'+book.id,{from:options.from,to:options.to})
    await usePaper(book,signal)
    signal.throwIfAborted()
-   for(const r of await artworkIO(idKey()))artRecords.set(r.k,r)
+   if(!options.textOnly)for(const r of await artworkIO(idKey()))artRecords.set(r.k,r)
    const missing=[...new Set(rows.filter(r=>!r.e).map(r=>r.p))]
    const ocr=['en','auto'].includes(options.from)?await addOcr(book,missing,signal,report):[]
    const unreadable=missing.filter(p=>!ocr.includes(p))
    const ids=rows.flatMap((r,i)=>readable.text(r)?[i]:[])
    if(!ids.length)throw Error('文字を読み取れません。文字を選択できるPDFが必要です。')
-   const plan=options.art==='saved'&&!artRecords.size?[]:picturePlan().filter(s=>options.art!=='saved'||artRecords.has(s.key))
+   const plan=options.textOnly||(options.art==='saved'&&!artRecords.size)?[]:picturePlan().filter(s=>options.art!=='saved'||artRecords.has(s.key))
    const originalsList=[...[...customFigs.values()].flat(),...tables.list()].sort((a,b)=>a.p-b.p)
    const warnings=[],loss=new Set(),total=ids.length
    let missedArt=0,completedText=0,completedArt=0,lessonDone=!options.lesson||!!job.lesson
@@ -213,6 +213,13 @@ const batchRun=(()=>{
      }
    }
    if(missedArt)warnings.push('未生成 '+missedArt+' 枚。再試行で不足分を補えます。')
+   }
+   if(options.textOnly){
+     await words(signal)
+     signal.throwIfAborted()
+     const counts=tally()
+     radarProgress.batch(book.id,counts,counts.skipped?'一部未訳':'完了','')
+     return {...counts,missing:unreadable.length}
    }
    if(isLocalModel()&&plan.length)await Promise.all([run(words),run(artWork)])
    else{await run(words);if(!firstError)await run(artWork)}

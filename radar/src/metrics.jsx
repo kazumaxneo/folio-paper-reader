@@ -90,7 +90,7 @@ export function BatchBar({papers,clear,organize,reference,shelf}){
    <button className="btn" onClick={reference}><BookOpen size={15}/>参考文献に追加</button>
    <button className="btn" onClick={organize}><FolderPlus size={15}/>分類</button>
    <button className="btn" onClick={()=>shelf.mark(papers.filter(p=>!shelf.readIds.has(p.uid)).map(p=>p.uid),true)} disabled={papers.every(p=>shelf.readIds.has(p.uid))}><CheckCheck size={15}/>読了</button>
-   <button className="primary" onClick={begin}><Languages size={16}/>Folioで一括翻訳</button>
+   <button className="primary" onClick={begin}><Languages size={16}/>バッチ設定へ</button>
   </div>}
   {job?.running?<div role="status" className="row"><span>{job.label}　{job.done}/{job.total}</span><progress className="grow" value={job.done} max={job.total}/>{job.done<job.total&&<button onClick={()=>ctrl.current.abort()}>中止</button>}</div>:job&&<>
    <div className="row between"><small role="status">{job.label}</small><button aria-label="通知を閉じる" onClick={()=>set(null)}><X size={14}/></button></div>

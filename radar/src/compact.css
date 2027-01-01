@@ -179,3 +179,26 @@
  .paper-sub .folio-badge{font-size:10px}
  .paper-sub .folio-badge svg{width:11px}
 }
+
+.paper main[data-weight="bold"] .feed .entry .paper-lines h3,
+.paper main .reading .paperdetail h2{font-weight:720}
+.shell.paper main .feed .entry .paper-lines h3{
+ font-size:var(--list-size,15px);line-height:1.36;white-space:normal;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2
+}
+.paper .feed .paper-list .paper-meta{font-size:calc(var(--list-size) * .8);line-height:1.4}
+.paper .feed .paper-list .paper-journal{line-height:1.35}
+.paper .feed .paper-list :is(.paper-meta .pill,.folio-flags){font-size:max(10px,calc(var(--list-size) * .73));line-height:1.35}
+.paper .feed .lib-tools .list-scale{display:inline-flex;align-items:center;border:1px solid #dce5ec;border-radius:9px;background:#f4f7fa;overflow:hidden}
+.paper .feed .list-scale button{padding:0 6px;height:29px;font-size:13px;color:#254453;min-width:25px}
+.paper .feed .list-scale button:hover{background:#dde9f4}
+.paper .feed .list-scale button:disabled{opacity:.38}
+.paper .reading .text-panel{display:grid;gap:7px;margin:6px 8px 9px;padding:9px 11px;border:1px solid #cadbdf;border-radius:13px;background:#f3fafb;color:#233d4d;min-width:0;flex:none}
+.text-panel .text-head{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.text-panel .text-head:disabled{opacity:1;cursor:default}
+.text-panel .text-head span{margin-left:auto;font-size:11px;font-weight:500;color:#22645f}
+.text-panel .row select{min-width:0;flex:1;font-size:12px;height:31px;padding:3px}
+.text-panel small,.text-panel details{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.text-panel details{max-height:140px;overflow:auto}
+.text-panel .primary{justify-content:center;font-size:13px}
+.text-panel iframe[hidden]{display:none}

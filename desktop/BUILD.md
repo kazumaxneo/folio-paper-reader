@@ -26,6 +26,7 @@ mkdir .build
 )
 python3 desktop/package.py macOS-arm64 macOS-x64 Windows-x64
 node desktop/check.cjs
+node desktop/translation-test.cjs
 python3 desktop/archive.py
 ```
 

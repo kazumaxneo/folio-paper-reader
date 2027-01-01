@@ -1,4 +1,8 @@
-# Paper Radar × Folio 3.2.0
+# Paper Radar × Folio 3.2.1
+
+一覧の「−」「＋」で12〜24pxに調整し、数字を押すと15pxに戻ります。タイトルは太字が初期設定です。
+
+チェックを付けた順番で右側の「全文翻訳」から英語の論文を日本語へ翻訳できます。保存済みの訳は再利用します。ローカルモデルまたはCodexを使い、新規の作図はしません。翻訳は本棚に保存されます。通常の一括処理とHTML出力には「バッチ設定へ」を使ってください。
 
 [GitHub Releases](https://github.com/kazumaxneo/folio-paper-reader/releases/tag/v3.2.0) でお使いの端末の ZIP を選び、書き込み可能なフォルダに展開してください。Apple Silicon は macOS-arm64、Intel Mac は macOS-x64、Windows は Windows-x64 です。
 

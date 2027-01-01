@@ -6,3 +6,5 @@ body[data-d="2"]{--bg:#102426;--ink:#e7e9e1;--bar:#172f30;--ac:#99d4c2;--line:#3
 #studyBack{margin-bottom:8px;color:var(--ac)}
 #libraryPane{overflow-y:auto}
 #libraryPane>.nav{flex-shrink:0}
+
+body .intro h1,body .intro h1.en,body .copy h1{font-weight:740!important}
