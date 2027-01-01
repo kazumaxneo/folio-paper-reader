@@ -1,0 +1,111 @@
+/* Research Desk. Shared layout, typography and control dimensions in CSS pixels. */
+:root {
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --space-96: 96px;
+
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+  --radius-pill: 999px;
+
+  --text-12: 12px;
+  --text-13: 13px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-18: 18px;
+  --text-20: 20px;
+  --text-24: 24px;
+  --text-28: 28px;
+  --text-32: 32px;
+  --text-40: 40px;
+  --text-48: 48px;
+  --text-56: 56px;
+  --text-64: 64px;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+    "Yu Gothic UI", Meiryo, sans-serif;
+  --font-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --tracking-tight: -0.025em;
+  --tracking-heading: -0.015em;
+
+  --control-16: 16px;
+  --control-20: 20px;
+  --control-24: 24px;
+  --control-32: 32px;
+  --control-40: 40px;
+  --control-44: 44px;
+  --control-48: 48px;
+  --control-56: 56px;
+  --field-width-days: 88px;
+  --field-width-search: 112px;
+  --control-default: var(--control-40);
+  --control-compact: var(--control-32);
+  --gutter: var(--space-24);
+  --pane-inset: var(--space-16);
+
+  --ink: #172b40;
+  --muted: #586b7c;
+  --border: #dce4e9;
+  --surface: #fff;
+  --canvas: #f4f7f9;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --gutter: var(--space-16);
+  }
+}
+@media (max-width: 599px) {
+  :root {
+    --gutter: var(--space-12);
+    --pane-inset: var(--space-12);
+  }
+}
+@media (pointer: coarse) {
+  :root {
+    --control-default: var(--control-44);
+    --control-compact: var(--control-44);
+  }
+}
+
+:root {
+  --display-max: 80px;
+  --desk: #072638;
+  --sea: #006a66;
+  --page: #faf9f5;
+  --rule: #d8dedc;
+}
+
+/* Orbit Liquid. The application chrome never changes scientific plot colours. */
+:root {
+  --glow: 0.75;
+  --pearl: linear-gradient(151deg, #fff 3%, #f7f7fb 45%, #e4e4ec);
+  --frost: linear-gradient(150deg, #fffe 5%, #ffffff70 57%, #ffffffba);
+  --violet: linear-gradient(154deg, #b899ff, #8855f8 34%, #612cdf 72%, #8554fe);
+  --lens-edge:
+    inset 1px 2px 3px white, inset -1px -2px 4px #fff9, inset 0 0 8px #493f6d45,
+    0 2px 4px #362b5712, 2px 6px 9px #362b5724;
+  --lens-light: linear-gradient(167deg, #fffe, #ffffff44 50%, #ffffff04 83%);
+  --soft-lift:
+    inset 1px 1px 2px white, inset -1px -2px 2px #c5c2dd30, 0 2px 4px #3029490d,
+    2px 7px 15px -5px #30294924;
+  --quick-glass: cubic-bezier(0.21, 0.96, 0.32, 1.35);
+  --pane-left:
+    radial-gradient(ellipse at 2% 0%, #f6fffe 0, transparent 58%),
+    linear-gradient(155deg, #e1f3f2, #edf6f6 56%, #e6edef);
+  --pane-right:
+    radial-gradient(ellipse at 15% 1%, #f9f8ff, transparent 54%),
+    linear-gradient(151deg, #eeebfb, #f1f2fb 54%, #eae8f4);
+}

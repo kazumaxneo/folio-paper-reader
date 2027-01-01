@@ -1,0 +1,282 @@
+/* Reading surfaces. Preserve control geometry and leave the exported figures alone. */
+.shell main {
+  background: transparent;
+}
+.shell main > .center {
+  background: transparent;
+  --mut: #526477;
+  --sub: #617285;
+}
+.shell main > aside.pane {
+  border-color: transparent;
+  box-shadow:
+    inset 1px 1px 2px #ffffffe0,
+    inset -1px -2px 5px #634e9506,
+    0 6px 16px -9px #31375217;
+  border-radius: var(--radius-24);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-clip: border-box;
+}
+.shell main > aside.pane:is(.sidebar, .paperleft, .sideprotein) {
+  --mut: #486466;
+  --sub: #536e71;
+  color: #193942;
+  background: var(--pane-left);
+  scrollbar-color: #bbd6d2 transparent;
+}
+.shell main > aside.pane:is(.inspector, .reading) {
+  --mut: #5a6077;
+  --sub: #666a82;
+  color: #292e49;
+  background: var(--pane-right);
+  scrollbar-color: #cecde0 transparent;
+}
+.shell main :is(.sidebar, .paperleft, .sideprotein) .scroll {
+  scrollbar-color: #bbd6d2 transparent;
+}
+.shell main :is(.inspector, .reading) :is(.scroll, .chatlog) {
+  scrollbar-color: #cecde0 transparent;
+}
+.shell
+  main
+  :is(
+    .rule,
+    .section,
+    .pager,
+    .statusbox,
+    .rd-sample,
+    .plotnotes > span,
+    .canvasfoot,
+    .evrow,
+    .rawrow,
+    .chathead,
+    .paperdetail details
+  ) {
+  border-color: transparent;
+}
+.shell main :is(.center, .pane) :is(.field, h4) {
+  color: var(--mut);
+  font-weight: 600;
+}
+.shell main :is(.sidebar, .paperleft, .sideprotein) :is(.check, .nav, .rd-doc) {
+  color: #324f58;
+}
+.shell main :is(.filebox, .multi, .readbox) {
+  border-color: transparent;
+  background: #ffffffbf;
+  border-radius: var(--radius-12);
+}
+
+/* Tinted fields on the white page and white fields on the tinted panes. */
+.shell
+  main
+  :is(.center, .pane)
+  :is(
+    input:not([type="checkbox"], [type="color"], [type="range"]),
+    textarea,
+    select
+  ):not(.liquid-deck *, .modal *) {
+  color: var(--ink);
+  border-color: transparent;
+  background: var(--surface);
+  box-shadow: 0 2px 6px #16374d06;
+  border-radius: var(--radius-8);
+}
+.shell
+  main
+  .center
+  :is(
+    input:not([type="checkbox"], [type="color"], [type="range"]),
+    textarea,
+    select
+  ):not(.liquid-deck *, .modal *) {
+  background: #f2f6f9;
+  box-shadow: none;
+}
+.shell main .center .panel.rd-editor textarea {
+  background: var(--surface);
+}
+.shell
+  main
+  :is(.center, .pane)
+  :is(
+    input:not([type="checkbox"], [type="color"], [type="range"]),
+    textarea,
+    select
+  ):not(.liquid-deck *, .modal *):enabled:hover {
+  box-shadow: inset 0 0 0 1px #43667940;
+}
+.shell
+  main
+  :is(.center, .pane)
+  :is(
+    input:not([type="checkbox"], [type="color"], [type="range"]),
+    textarea,
+    select
+  ):not(.liquid-deck *, .modal *):focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: var(--space-2);
+  background: var(--surface);
+  box-shadow: none;
+}
+.shell main :is(.field, .search) :is(input, textarea)::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+/* Persistent selection is distinct from hover, including in the left-hand lists. */
+.shell main :is(.typelist, .palettes) button {
+  color: #34535c;
+  border-color: transparent;
+  background: #ffffffb8;
+}
+.shell main .record {
+  border-color: transparent;
+}
+.shell
+  main
+  :is(
+    .typelist button,
+    .palettes button,
+    .rd-doc,
+    .nav,
+    .record
+  ):enabled:hover {
+  background: #fff;
+  color: #155c5b;
+}
+.shell main :is(.typelist button.on, .rd-doc.chosen, .nav.on, .record.on) {
+  background: linear-gradient(130deg, #d6f3ee, #cceae7);
+  box-shadow:
+    inset 0 2px 2px white,
+    0 3px 7px #24515012;
+  color: #0a5656;
+  font-weight: 650;
+}
+.shell main .record.on {
+  border-left-color: #24897f;
+}
+.shell
+  main
+  :is(.typelist button.on, .rd-doc.chosen, .nav.on, .record.on):enabled:hover {
+  background: #c9eae4;
+}
+.shell main .nav.on small {
+  color: inherit;
+  background: transparent;
+}
+.shell main .rd-doc i {
+  background: #9dcfc6;
+}
+.shell main .rd-doc.chosen i {
+  background: #24897f;
+}
+.shell main .rd-sample.check:hover {
+  color: #075e56;
+  background: #ffffffac;
+  border-radius: var(--radius-8);
+}
+
+/* Results and figures stay on a white drawing surface. */
+.shell main .center .panel {
+  background: linear-gradient(147deg, #fff, #f3f5f9);
+  border-color: transparent;
+  box-shadow:
+    0 3px 10px #3c395912,
+    inset 1px 1px 1px white;
+  border-radius: var(--radius-16);
+}
+.shell main .center :is(.entry, .passage):hover {
+  background: #edf2f7;
+  color: var(--ink);
+}
+.shell main .center .entry.selected {
+  background: linear-gradient(140deg, #f7f5ff, #e9e7fb 80%);
+  box-shadow: inset 3px 0 0 var(--a);
+}
+.shell main .entry.selected .points {
+  background: #fff;
+}
+.shell main .entry .neutral {
+  background: #e9eef4;
+  color: #46596d;
+}
+.shell main .center :is(.evrow, .rawrow):nth-child(even) {
+  background: #edf2f680;
+}
+.shell main .center .evrow:last-child {
+  border-radius: 0 0 var(--radius-12) var(--radius-12);
+}
+.shell main .center :is(.plotpaper, .treeimg),
+.shell.genome main .center > .panel {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: 0 4px 18px #27243e12;
+}
+.shell.genome main .center > .panel > .section {
+  background: linear-gradient(105deg, #eff7f7, #f3f2fa);
+  border-radius: var(--radius-12) var(--radius-12) 0 0;
+}
+.shell main .center .canvasfoot {
+  color: var(--mut);
+  background: #f7f9fb;
+  border-radius: var(--radius-12);
+}
+
+/* Context, citations, reviewer findings and replies. */
+.shell
+  main
+  :is(.inspector, .reading)
+  :is(.abstract, .chatintro, .chatlog, .pre, .rd-pre) {
+  color: #383f5a;
+}
+.shell main .inspector .question {
+  color: #343858;
+  background: #e5e4f5;
+}
+.shell main :is(.inspector, .reading) :is(.suggest button, .finding) {
+  color: #393e62;
+  background: var(--surface);
+  border-color: transparent;
+  border-radius: var(--radius-12);
+  background: var(--frost);
+  box-shadow: var(--soft-lift);
+}
+.shell
+  main
+  :is(.inspector, .reading)
+  :is(
+    .suggest button:enabled,
+    .finding:not([aria-disabled="true"]),
+    .rd-ref
+  ):hover {
+  color: #30325a;
+  background: #e8e7f7;
+  border-color: transparent;
+}
+.shell main .reading .supportquote {
+  color: #454866;
+  border-color: transparent;
+  background: #efeff9;
+  border-radius: var(--radius-4);
+}
+@media (forced-colors: active) {
+  .shell
+    main
+    :is(
+      .pane,
+      .panel,
+      .finding,
+      .btn,
+      .suggest button,
+      .typelist button,
+      select,
+      textarea
+    ) {
+    outline: 1px solid CanvasText;
+  }
+  .shell main :is(.selected, .chosen, .on) {
+    outline: 2px solid Highlight;
+    outline-offset: calc(-1 * var(--space-2));
+  }
+}

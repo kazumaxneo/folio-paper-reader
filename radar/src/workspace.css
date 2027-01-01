@@ -1,0 +1,285 @@
+.workspace {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #edf3f9;
+  isolation: isolate;
+}
+.desk-tabs {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  gap: var(--space-4);
+  padding: var(--space-4)
+    max(var(--gutter), calc((100% - 10 * var(--space-96)) / 2));
+  border-bottom: 1px solid #142d520e;
+  background: linear-gradient(105deg, #e4edf7, #f2f4fa 50%, #e6eefa);
+  box-shadow: 0 2px 8px #2f48760a;
+  scrollbar-width: none;
+  z-index: 2;
+}
+.desk-tabs::-webkit-scrollbar {
+  display: none;
+}
+.desk-tabs > i {
+  position: absolute;
+  pointer-events: none;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(178deg, white, #ffffffbc);
+  box-shadow:
+    inset 0 0 0 1px #ffffffc7,
+    0 1px 3px #28497224,
+    0 3px 10px #1b417d0b;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 0.89, 0.19, 1.09),
+    width 0.28s ease;
+}
+.desk-tabs > button {
+  flex: 1 0 auto;
+  position: relative;
+  color: #536478;
+  gap: var(--space-8);
+  padding: 0 var(--space-16);
+  min-height: var(--control-compact);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+.desk-tabs > button:hover {
+  color: #1f3559;
+  background: #ffffff59;
+}
+.desk-tabs > button[aria-selected="true"] {
+  color: #182f59;
+}
+.desk-tabs > button[aria-selected="true"] svg {
+  color: #2861bb;
+  animation: floatIn 0.38s both;
+}
+.desk-tabs > button:focus-visible {
+  outline-color: #5876c3;
+  outline-offset: 0;
+}
+.desk-tabs > button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-8);
+  width: var(--space-8);
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: #2861bb;
+  box-shadow:
+    0 0 0 2px #ffffffbd,
+    0 0 6px #53b2ffa6;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk-tabs > button[aria-busy="true"]::after {
+    animation: tabPulse 1.1s ease-in-out infinite alternate;
+  }
+}
+@keyframes tabPulse {
+  from {
+    opacity: 0.62;
+    transform: scale(0.78);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.desk-windows {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  isolation: isolate;
+  overflow: clip;
+}
+.desk-window {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.desk-window > .shell {
+  height: 100%;
+}
+.desk-window > .labdesk {
+  min-height: 100%;
+}
+.desk-window[data-view="active"] {
+  z-index: 1;
+  animation: openView 0.32s cubic-bezier(0.2, 0.8, 0.24, 1);
+}
+.desk-window[data-view="leaving"] {
+  pointer-events: none;
+  animation: leaveView 0.26s ease-in both;
+}
+@keyframes openView {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir) * 32px)) scale(0.993);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes leaveView {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--dir) * -22px)) scale(0.991);
+  }
+}
+@keyframes floatIn {
+  from {
+    opacity: 0.48;
+    transform: translateY(3px) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes paneIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes glance {
+  from {
+    opacity: 0.32;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.shell .dropdown,
+.shell .toast,
+.orbit-options {
+  animation: floatIn 0.22s cubic-bezier(0.2, 0.82, 0.32, 1);
+}
+.shell .dropdown {
+  transform-origin: 50% top;
+}
+.shell .veil,
+.visualveil[open]::backdrop,
+.showcase[open]::backdrop {
+  animation: shade 0.18s ease;
+}
+.shell .modal,
+.visualveil[open] .visualbox,
+.showcase[open] {
+  animation: paneIn 0.28s cubic-bezier(0.2, 0.84, 0.25, 1);
+}
+.shell .paperdetail,
+.shell .prowrap,
+.shell .readbox,
+.shell .rd-pre,
+.shell .answer,
+.shell .question {
+  animation: paneIn 0.28s cubic-bezier(0.24, 0.8, 0.28, 1);
+}
+.shell .plotpaper img {
+  animation: glance 0.28s ease;
+}
+@media (max-width: 1199px) {
+  .desk-tabs {
+    padding-inline: var(--space-8);
+    gap: var(--space-2);
+  }
+  .desk-tabs > button {
+    padding: 0 var(--space-12);
+  }
+}
+@media (max-width: 899px) {
+  .desk-tabs > button[aria-busy="true"]::after {
+    right: var(--space-4);
+    width: calc(var(--space-4) + var(--space-2));
+  }
+  .desk-tabs > button {
+    padding: 0 var(--space-12);
+    font-size: var(--text-12);
+    gap: var(--space-4);
+  }
+}
+@media (max-width: 599px) {
+  .workspace .shell header .menu .dropdown {
+    top: calc(var(--space-64) + var(--control-compact) + var(--space-8));
+  }
+}
+html[data-motion="off"]
+  :is(.workspace, .visualveil, .showcase, .meter-detail)
+  *,
+html[data-motion="off"]
+  :is(.workspace, .visualveil, .showcase, .meter-detail)
+  *::before,
+html[data-motion="off"]
+  :is(.workspace, .visualveil, .showcase, .meter-detail)
+  *::after,
+html[data-motion="off"] dialog[open],
+html[data-motion="off"] dialog[open]::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open]::backdrop {
+    animation: none !important;
+  }
+}
+
+.tab-short {
+  display: none;
+}
+@media (max-width: 899px) {
+  .desk-tabs {
+    padding: var(--space-4);
+    gap: 0;
+  }
+  .desk-tabs > button {
+    padding: 0;
+    flex: 1 0 0;
+    min-width: var(--control-32);
+    min-height: var(--control-44);
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .desk-tabs > i,
+  .desk-tabs > button {
+    border-radius: var(--radius-12);
+  }
+}
+@media (max-width: 649px) {
+  .tab-long {
+    display: none;
+  }
+  .tab-short {
+    display: inline;
+  }
+}

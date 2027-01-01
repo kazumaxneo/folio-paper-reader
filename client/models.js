@@ -223,7 +223,7 @@ function modelSettings(afterApply,askOnly=false){
     if(askOnly){
       const params=v==='codex'?{provider:'codex',model:cm.value||undefined,effort:ce.value||undefined}:isLocalModel(v)?{provider:'local',model:v}:{provider:'openai',model:v,apiKey:field.value.trim()||existingKey}
       questionOverride={id:v,params,title:v==='codex'?codexTitle(params):modelTitle(v)}
-    }else{chosenModel=v;if(isLocalModel(v)&&!isGPUModel(v))store('folio.localModel',v);store('folio.batch.'+v,Number($('batchSize').value))}
+    }else{chosenModel=v;if(isLocalModel(v)&&!isGPUModel(v))store('folio.studyLocalModel',v);store('folio.batch.'+v,Number($('batchSize').value))}
     field.value='';modelIndicator();modal.close();if(typeof afterApply==='function')afterApply()
   }
 }
@@ -245,8 +245,8 @@ async function initModels(){
     if(request===capabilitiesRequest&&Array.isArray(c.localModels)){
       installedModels=localChoices.map(([id])=>id).filter(id=>c.localModels.includes(id))
       if(isLocalModel()&&!installedModels.includes(chosenModel)){
-        const saved=get('folio.localModel','')
-        chosenModel=installedModels.includes(saved)?saved:''
+        const saved=get('folio.studyLocalModel','')
+        chosenModel=installedModels.includes(saved)?saved:installedModels.includes('local')?'local':''
       }
     }
   }catch{codexState='missing'}

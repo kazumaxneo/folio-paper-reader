@@ -129,5 +129,5 @@ const flow28=(()=>{
    }
  }
  const citeFor=r=>end(r)<r.p?cite(end(r),r.p):cite(r.p,end(r))
- return {scan,text,valid,changed,citeFor}
+ return {scan,text,valid,changed,citeFor,end}
 })()

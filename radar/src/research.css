@@ -1,0 +1,172 @@
+.rd-sample {
+  padding: var(--space-8) var(--space-2);
+  border-bottom: 1px solid #edf0f5;
+  font-size: var(--text-13);
+}
+.rd-doc {
+  position: relative;
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-12) var(--space-8);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-8);
+  font-size: var(--text-13);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.rd-doc.chosen,
+.rd-doc:hover,
+.rd-focus,
+.rd-ref:hover {
+  background: var(--soft);
+  color: var(--a);
+}
+.rd-doc i {
+  position: absolute;
+  height: var(--space-4);
+  background: #a2b8e7;
+  left: 0;
+  bottom: 0;
+}
+.rd-doc.chosen i {
+  background: var(--a);
+}
+.passage,
+.finding {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-shrink: 0;
+  font-size: var(--text-13);
+  line-height: 1.7;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  padding: var(--space-16) var(--space-16);
+  gap: var(--space-8);
+}
+.passage:hover,
+.finding:hover {
+  border-color: var(--line);
+  box-shadow: 0 3px 10px #1425500d;
+}
+.passage span:last-child {
+  white-space: pre-wrap;
+  font-size: var(--text-14);
+}
+.passage mark,
+.rd-pre mark {
+  background: #ffebb1;
+  border-radius: var(--radius-4);
+}
+.rd-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+  font-size: var(--text-14);
+}
+.rd-ref {
+  justify-content: start;
+  overflow-wrap: anywhere;
+  font-size: var(--text-13);
+  color: var(--a);
+}
+.memory .modal h2 {
+  overflow-wrap: anywhere;
+}
+.memory .inspector .pad,
+.review .inspector .pad {
+  flex-shrink: 0;
+}
+.memory .grow.stack {
+  gap: var(--space-8);
+}
+.finding {
+  border: 1px solid var(--bd);
+  padding: var(--space-12);
+  border-radius: var(--radius-12);
+}
+.finding[aria-disabled="true"] {
+  cursor: default;
+  color: inherit;
+}
+.finding span {
+  font-size: var(--text-12);
+}
+.finding div span {
+  font-weight: 650;
+}
+.rd-editor {
+  min-height: 360px;
+}
+.rd-editor textarea {
+  flex: 1;
+  resize: none;
+  font-size: var(--text-16);
+  border: 0;
+  background: #fbfcfe;
+  line-height: 1.95;
+  padding: var(--space-16);
+}
+.review .center .panel:not(.rd-editor) {
+  flex-shrink: 0;
+}
+.genome .sidebar > .cut,
+.genome .center > .panel {
+  flex-shrink: 0;
+}
+.genome .matrix {
+  display: block;
+}
+/* Leave room for the ten sample columns and both totals when the rail opens.
+   Wide user matrices still scroll inside the panel at the same text size. */
+@media (min-width: 1200px) and (max-width: 1279px) {
+  .genome main .sidebar {
+    width: calc(var(--space-96) * 2 + var(--space-16));
+  }
+  .shell.genome main > .pane.inspector {
+    width: calc(var(--space-96) * 2 + var(--space-64));
+  }
+}
+@media (min-width: 900px) and (max-width: 1119px) {
+  .shell.genome main {
+    margin-inline: var(--space-8);
+    --pane-inset: var(--space-12);
+  }
+  .genome main .center {
+    padding-inline: var(--space-8);
+  }
+  .genome main .sidebar {
+    width: calc(var(--space-96) + var(--space-80));
+  }
+  .genome main .inspector {
+    width: calc(var(--space-96) * 2 + var(--space-40));
+  }
+}
+@media (max-width: 599px) {
+  .memory .center {
+    height: 75dvh;
+  }
+  .memory .inspector {
+    min-height: 360px;
+  }
+  .review .inspector,
+  .memory .inspector {
+    overflow: visible;
+  }
+  .rd-editor textarea {
+    font-size: var(--text-14);
+  }
+  .review .rd-editor {
+    min-height: 440px;
+  }
+  .genome .sidebar {
+    max-height: 36dvh;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .genome .brand {
+    font-size: var(--text-18);
+  }
+}

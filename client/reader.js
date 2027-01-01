@@ -123,6 +123,7 @@ popup('参考文献',ns.filter(n=>n>0&&n<=105).map(n=>'<div class="unit">'+bibli
 }
 function folioCredits(){popup('Folio　·　クレジット','<div class="tiny">翻訳・再組版版　｜　Noto Sans JP / Noto Serif JP / Inter / Source Serif 4 / Lucide / PDF.js</div><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>');content.lastChild.textContent=lic}
 async function usePaper(doc,background=null){
+narration.close();appraisal.cancel()
 sheets.close();if(pending)pending.abort()
 resetDesk();closeDesk();if(!background)modal.close();else{nodes=[];page.replaceChildren()}custom=doc;rows=custom?.rows||paper;pdfDoc=null;expanded.clear();mode=custom&&!custom.demo?2:0;current=0;active=0
 marks=get('marks.'+idKey(),[]);notes=get('notes.'+idKey(),[])

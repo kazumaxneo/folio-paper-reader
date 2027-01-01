@@ -1,0 +1,222 @@
+/* Reveal the related sheets as a fan while keeping button labels readable. */
+.folder-mark {
+  flex: none;
+  display: inline-block;
+  position: relative;
+  width: var(--control-20);
+  height: var(--control-16);
+  perspective: 80px;
+  color: #a995fb;
+}
+.folder-mark::before,
+.folder-mark::after,
+.folder-mark > i,
+.folder-mark > b {
+  position: absolute;
+  border-radius: var(--radius-4);
+  inset: 12% 0 0;
+  background: currentColor;
+  box-shadow: 0 2px 4px #17112820;
+  transform-origin: center bottom;
+}
+.folder-mark::before,
+.folder-mark::after {
+  content: "";
+}
+.folder-mark::after {
+  inset: 0 50% 50% 0;
+}
+.folder-mark > i {
+  inset: 13% 9% 13%;
+  z-index: 1;
+  background: linear-gradient(135deg, #fbfbff, #a0b9ff);
+  transition: transform 0.5s var(--quick-glass);
+}
+.folder-mark > i:nth-child(2) {
+  background: linear-gradient(135deg, #fff6f1, #fa9d93);
+  transition-delay: 0.04s;
+}
+.folder-mark > i:nth-child(3) {
+  background: linear-gradient(145deg, #faf7ff, #b5a3fe);
+  transition-delay: 0.08s;
+}
+.folder-mark > b {
+  inset: 35% 0 0;
+  z-index: 2;
+  background: linear-gradient(154deg, #ffffff88, #9b88eb);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow:
+    inset 0 1px 1px #fffe,
+    0 2px 4px #21144535;
+  transition: transform 0.38s;
+}
+button:is(:hover, :focus-visible) .folder-mark > i:first-child {
+  transform: translate(-29%, -43%) rotate(-19deg);
+}
+button:is(:hover, :focus-visible) .folder-mark > i:nth-child(2) {
+  transform: translateY(-72%) rotate(-2deg);
+}
+button:is(:hover, :focus-visible) .folder-mark > i:nth-child(3) {
+  transform: translate(29%, -41%) rotate(19deg);
+}
+button:is(:hover, :focus-visible) .folder-mark > b {
+  transform: rotateX(-27deg);
+}
+.sheet-stack {
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-16);
+  padding-inline: var(--space-8);
+  background: linear-gradient(160deg, #e5e5f366, #e3e0f585);
+}
+.sheet-stack button {
+  width: var(--control-32);
+  height: var(--control-44);
+  border-radius: var(--radius-8);
+  transition: width 0.45s var(--quick-glass);
+}
+.sheet-stack button i {
+  flex: none;
+  width: var(--control-44);
+  aspect-ratio: 1.5;
+  border-radius: var(--radius-4);
+  background: white center/cover no-repeat;
+  box-shadow:
+    0 3px 8px #1f173a37,
+    inset 0 0 0 1px #ffffffaa;
+  transition:
+    transform 0.44s var(--quick-glass),
+    box-shadow 0.32s;
+  transform: rotate(calc(var(--offset) * 1.6deg));
+  pointer-events: none;
+}
+.sheet-stack button[aria-pressed="true"] {
+  z-index: 1;
+}
+.sheet-stack button[aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2px #754dde,
+    0 4px 11px #1f173a37;
+  transform: translateY(-12%) scale(1.13);
+}
+.sheet-stack button:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+.sheet-stack button:is(:hover, :focus-visible) i {
+  transform: translateY(-37%) scale(1.45) rotate(-3deg);
+}
+@media (min-width: 850px) {
+  .sheet-stack:is(:hover, :focus-within) button {
+    width: var(--control-48);
+  }
+}
+@media (max-width: 850px) {
+  .showcase > .row:last-child {
+    gap: var(--space-16);
+  }
+  .sheet-stack {
+    order: -1;
+    width: 100%;
+    justify-content: center;
+  }
+  .sheet-stack button {
+    flex: 1;
+    max-width: var(--control-44);
+    min-width: 0;
+  }
+  .sheet-stack button i {
+    width: var(--control-40);
+  }
+  .showcase .primary {
+    flex: 1;
+  }
+}
+.showcase > .row:last-child {
+  background: var(--pane-right);
+  border: 0;
+}
+.showcase > .row:first-child {
+  background: var(--pane-left);
+}
+.showcase,
+.meter-detail,
+.visualveil {
+  scrollbar-width: thin;
+}
+:is(.showcase, .meter-detail, .visualveil)[open]::backdrop {
+  animation: shade 0.27s ease-out;
+}
+:is(.showcase, .meter-detail, .visualveil)[data-exiting]::backdrop {
+  opacity: 0;
+  transition: opacity 0.19s;
+}
+.meter-detail[open],
+.showcase[open],
+.visualveil[open] .visualbox {
+  animation: none;
+}
+.meter-detail .plot-view {
+  touch-action: pan-y;
+}
+.meter-detail .meter-capsule {
+  width: min(100%, calc(5 * var(--space-96)));
+  margin-inline: auto;
+}
+.meter-detail .meter-capsule .orbit-bar {
+  min-height: var(--space-64);
+  gap: var(--space-12);
+  padding: var(--space-8);
+}
+.meter-detail .meter-capsule .orbit-bar :is(.liquid-run, .orbit-plus) {
+  width: var(--control-44);
+  height: var(--control-44);
+}
+.meter-readout span {
+  font-size: var(--text-14);
+}
+.meter-readout strong {
+  font-size: var(--text-18);
+}
+.meter-readout > div {
+  line-height: 1.4;
+}
+.meter-detail .meter-readout strong {
+  white-space: nowrap;
+}
+.meter-detail .meter-readout span {
+  letter-spacing: var(--tracking-heading);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .meter-readout > div {
+    animation: labelFocus 0.28s ease-out;
+  }
+  html:not([data-motion="off"]) .visualveil[open] .sheet[data-shift],
+  html:not([data-motion="off"]) .showcase[open] .gallery-slide img[data-shift] {
+    animation: sheetTurn 0.41s cubic-bezier(0.2, 0.89, 0.23, 1);
+  }
+  .gallery-slide [data-shift="prev"] {
+    --sheet-sign: -1;
+  }
+  @keyframes sheetTurn {
+    from {
+      opacity: 0.25;
+      transform: perspective(1200px)
+        translateX(calc(var(--sheet-sign, 1) * var(--space-32)))
+        rotateY(calc(var(--sheet-sign, 1) * 6deg)) scale(0.955);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes labelFocus {
+    from {
+      opacity: 0.4;
+      filter: blur(2px);
+      translate: 0 var(--space-4);
+    }
+  }
+}

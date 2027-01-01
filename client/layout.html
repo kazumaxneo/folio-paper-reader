@@ -1,14 +1,19 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%23226d60' d='M2 6Q10 6 16 12V32Q10 26 2 26ZM19 11Q23 5 33 3L33 9Q25 10 19 16ZM19 18Q25 12 33 11V17Q25 18 19 23ZM19 25Q25 20 33 19V26Q25 27 19 32Z'/%3E%3C/svg%3E"><title>Folio　｜　論文リーダー</title><style>__STYLE__</style>
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%23226d60' d='M2 6Q10 6 16 12V32Q10 26 2 26ZM19 11Q23 5 33 3L33 9Q25 10 19 16ZM19 18Q25 12 33 11V17Q25 18 19 23ZM19 25Q25 20 33 19V26Q25 27 19 32Z'/%3E%3C/svg%3E"><title>Folio 3.0.0　｜　論文リーダー</title><style>__STYLE__</style>
 <body>
 <div id="readingEdge" aria-hidden="true"><i></i></div>
 <div class="shade" onclick="side()"></div>
 <aside id="libraryPane" aria-label="サイドバー">
 <div class="logo"><svg viewBox="0 0 36 36" fill="currentColor"><path d="M2 6Q10 6 16 12V32Q10 26 2 26Z"/><path d="M19 11Q23 5 33 3L33 9Q25 10 19 16Z"/><path opacity=".76" d="M19 18Q25 12 33 11V17Q25 18 19 23Z"/><path opacity=".5" d="M19 25Q25 20 33 19V26Q25 27 19 32Z"/></svg>Folio<button class="square mini" onclick="side()" title="閉じる">@x@</button></div>
 <button class="nav search" onclick="search()">@search@ 論文内を検索 <kbd id="key">Ctrl K</kbd></button>
-<button class="nav" onclick="lib()">@library-big@ ライブラリ</button>
+<button class="nav" onclick="home222()" id="returnShelf">@library-big@ 本棚・バッチ処理</button><button class="nav" onclick="lib()">@file-plus-2@ 論文・詳細バッチ設定</button>
 <button class="nav" onclick="gallery()" id="figbutton">@images@ 図表一覧 <small id="nf">0</small></button>
 <button class="nav" onclick="saved()">@bookmark@ ブックマーク</button>
 <button class="nav" onclick="allNotes()">@notebook-pen@ AIメモ</button>
+<div class="researchTools" aria-label="論文の活用">
+<button class="nav" id="assessPaper" onclick="appraisal.open()">@scale@ 批判的に読む</button>
+<button class="nav" id="listenPaper" onclick="narration.open()">@headphones@ 論文を聞く</button>
+<button class="nav" id="carryPaper" onclick="folioTransfer.open()">@smartphone@ iPhoneに引き継ぐ</button>
+</div>
 <div id="jobs" hidden aria-label="AIの処理状況"></div>
 <button class="nav" id="mailButton" onclick="mailPaper()">@mail@ メール・PDF保存</button>
 <button class="nav" onclick="modelSettings()" id="modelButton">@sliders-horizontal@ AIモデル <small id="activeModel">未設定</small></button>

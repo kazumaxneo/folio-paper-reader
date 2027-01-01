@@ -1,0 +1,986 @@
+import {ReadPaper} from "./readers";
+import {bookId} from './books'
+import {views,tones as colors,useShelf,readIn,collections,Section,makeSections,News,Discovery,Folders} from './library'
+import {Metrics,BatchBar} from './metrics'
+import {FolderPlus,Folder,CheckCheck,Settings,MoreHorizontal,Layers,ChevronDown} from 'lucide-react'
+import { Cite, WordTools, dragPaper } from "./word";
+import { LiquidDeck } from "./liquid";
+import { useActivity } from "./activity";
+import { Visual } from "./visual";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import {
+  Bookmark,
+  Settings2,
+  Plus,
+  Trash2,
+  Download,
+  Search,
+  RefreshCw,
+  Library,
+  NotebookPen,
+  BookOpen,
+  ArrowUpRight,
+  ExternalLink,
+  Sparkles,
+  Copy,
+  Clock3,
+  Radar,
+  Check,
+  SlidersHorizontal,
+  ListFilter,
+  Inbox,
+  BookMarked,
+  FileText,
+} from "lucide-react";
+import {
+  Shell,
+  api,
+  notice,
+  fail,
+  ask,
+  save,
+  csv,
+  copy,
+  Modal,
+  Busy,
+  Menu,
+  Pager,
+  Select,
+} from "./ui";
+function score(p, d) {
+  const topics = d.topics.filter(([k]) => p.topics.includes(k)),
+    t = p.title.toLowerCase(),
+    a = p.abstract.toLowerCase();
+  const terms = topics.flatMap(([, s]) =>
+    s
+      .split(",")
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const ti = [...new Set(terms.filter((x) => t.includes(x)))],
+    ab = [...new Set(terms.filter((x) => a.includes(x) && !ti.includes(x)))];
+  return {
+    ...p,
+    score: Math.min(
+      100,
+      30 +
+        (ti.length ? 35 : 0) +
+        (ab.length ? 15 : 0) +
+        Math.min(20, (ti.length + ab.length) * 10) +
+        Math.max(0, topics.length - 1) * 10,
+    ),
+    ti,
+    ab,
+  };
+}
+const badge = (p, click) => (
+  <button
+    className={"icon " + (p ? "active" : "")}
+    title={p ? "保存を解除" : "あとで読む"}
+    onClick={(e) => {
+      e.stopPropagation();
+      click();
+    }}
+  >
+    <Bookmark size={18} fill={p ? "currentColor" : "none"} />
+  </button>
+);
+function Config({ d, save, close }) {
+  const [topics, change] = useState(d.topics),
+    [days, set] = useState(d.days),
+    [auto, toggle] = useState(d.auto),
+    [background, bg] = useState(!!d.background);
+  return (
+    <Modal title="ウォッチするテーマ" close={close}>
+      <div className="stack">
+        <p className="hint">
+          テーマ名と英語の検索語を入力します。半角カンマで区切ると、いずれかの語句をタイトル・抄録に含む論文を検索します。
+        </p>
+        {topics.map((t, i) => (
+          <div key={i} className="row">
+            {t.map((v, j) => (
+              <input
+                key={j}
+                aria-label={j ? "検索語" : "テーマ名"}
+                placeholder={j ? "検索語" : "テーマ名"}
+                value={v}
+                style={{ width: j ? "62%" : "35%" }}
+                onChange={(e) =>
+                  change(
+                    topics.map((t, k) =>
+                      k !== i
+                        ? t
+                        : t.map((w, l) => (j === l ? e.target.value : w)),
+                    ),
+                  )
+                }
+              />
+            ))}
+            <button
+              className="icon"
+              onClick={() => change(topics.filter((_, k) => k !== i))}
+            >
+              <Trash2 />
+            </button>
+          </div>
+        ))}
+        <button
+          className="btn"
+          disabled={topics.length >= 15}
+          onClick={() => change([...topics, ["", ""]])}
+        >
+          <Plus />
+          テーマを追加
+        </button>
+        <div className="row between">
+          <label>
+            過去{" "}
+            <input
+              type="number"
+              min={1}
+              max={3650}
+              style={{ width: "var(--field-width-days)" }}
+              value={days}
+              onChange={(e) => set(e.target.value)}
+            />{" "}
+            日間
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={auto}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+            テーマの文献一覧を毎日更新
+          </label>
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            disabled={!auto}
+            checked={auto && background}
+            onChange={(e) => bg(e.target.checked)}
+          />
+          ウィンドウを閉じてもテーマとAI新着の定期取得を続ける
+        </label>
+        <p className="hint">
+          オンにすると更新用のローカルサーバーをサインアウトまで維持します。再起動後はアプリを一度開いてください。
+        </p>
+        <p className="hint">
+          各テーマで新しい順に最大35件を取得します。期間は検索時に使用します。条件を変更しても収集済みの論文はライブラリに残ります。
+        </p>
+        <button
+          className="primary"
+          onClick={() =>
+            save({
+              topics: topics.map((t) => t.map((x) => x.trim())),
+              days,
+              auto,
+              background,
+            })
+          }
+        >
+          設定を保存して更新
+        </button>
+      </div>
+    </Modal>
+  );
+}
+function Detail({ p, d, patch, rate, working }) {
+  const [more, details] = useState(false);
+  const [note, set] = useState(d.notes[p.uid] || ""),
+    [busy, run] = useState(false);
+  const id = p.uid,
+    summary = d.summaries[id];
+  async function summarize() {
+    run(true);
+    try {
+      let s = await ask(
+        "この論文の抄録を日本語で読み解いてください。①最初の行に和訳タイトルのみ、②主要な知見を2文（数値があれば正確に）、③関心テーマに関係する点を1文、④抄録からは判断できない点を1文。抄録がない場合はタイトルの和訳のみ。本文や図の内容は推測しない。日本語の専門用語を使う。cryo-EM はクライオ電子顕微鏡、tetrapyrrole はテトラピロール、formyl はホルミル、photosystem I は光化学系Iと表記する。pheophytin はフェオフィチンとする。専門用語で訳が不確かなものは英語のまま残す。中国語簡体字は禁止。",
+        {
+          title: p.title,
+          abstract: p.abstract.slice(0, 4400),
+          matched_keywords: p.ti.concat(p.ab),
+        },
+        "研究ノート用に300字程度で整理してください。",
+      );
+      await patch("summaries", id, s);
+    } catch (e) {
+      fail(e);
+    } finally {
+      run(false);
+    }
+  }
+  return (
+    <div className="paperdetail stack" data-more={more}>
+      <div className="row between">
+        <h4>論文の詳細</h4>
+        <div className="row">
+          <button
+            className="icon"
+            title="引用をコピー"
+            onClick={() =>
+              copy(
+                [
+                  p.authors,
+                  p.title,
+                  p.journal,
+                  p.date,
+                  p.doi ? "https://doi.org/" + p.doi : p.url,
+                ].join(" "),
+              )
+            }
+          >
+            <Copy />
+          </button>
+          {badge(d.saved.includes(id), () =>
+            patch("saved", id, !d.saved.includes(id)),
+          )}
+        </div>
+      </div>
+      <LiquidDeck
+        title="論文の読解"
+        modes={[
+          [
+            "要約",
+            summary
+              ? "再生成する"
+              : p.abstract
+                ? "抄録を日本語で要約"
+                : "タイトルを日本語に翻訳",
+          ],
+          ["関連度", "AIで評価"],
+        ]}
+        onRun={(i) => {
+          details(true);
+          return i ? rate([p]) : summarize();
+        }}
+        busy={!!working || busy}
+        running={busy ? "読解中…" : working}
+        phase={2}
+      />
+      <div className="row wrap">
+        {p.topics.map((t) => (
+          <span key={t} className="pill">
+            {t}
+          </span>
+        ))}
+        {p.oa && <span className="pill mint">Open Access</span>}
+      </div>
+      <h2>{p.title}</h2>
+      <button
+        className="paper-toggle"
+        aria-expanded={more}
+        type="button"
+        onClick={() => details(!more)}
+      >
+        {more ? "詳細を閉じる" : "論文の詳細を表示"}
+      </button>
+      <div className="hint">
+        <div className="clamp" title={p.authors}>
+          {p.authors}
+        </div>
+        <b>{p.journal}</b> · {p.date}
+      </div>
+      <div className="row wrap">
+        <a className="btn small" target="_blank" rel="noreferrer" href={p.url}>
+          Europe PMC <ArrowUpRight size={14} />
+        </a>
+        {p.doi && (
+          <a
+            className="btn small"
+            target="_blank"
+            rel="noreferrer"
+            href={"https://doi.org/" + p.doi}
+          >
+            DOI <ArrowUpRight size={14} />
+          </a>
+        )}
+        {p.pmid && (
+          <a
+            className="btn small"
+            target="_blank"
+            rel="noreferrer"
+            href={"https://pubmed.ncbi.nlm.nih.gov/" + p.pmid}
+          >
+            PubMed <ArrowUpRight size={14} />
+          </a>
+        )}
+      </div>
+      {summary && (
+        <div className="readbox">
+          <div className="row between">
+            <h3 className="accent row">
+              <Sparkles size={17} />
+              AI 読解メモ
+            </h3>
+            {summary && (
+              <button
+                className="icon"
+                title="要約をコピー"
+                onClick={() => copy(summary)}
+              >
+                <Copy />
+              </button>
+            )}
+          </div>
+          {summary && (
+            <div className="pre">
+              {summary}
+              <div className="hint">
+                AIによる生成文です。数値・用語は原文と照合してください。
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="stack ai-rating">
+        <div className="row between">
+          <h3>
+            AI 関連度　
+            {d.ratings?.[id] ? d.ratings[id].score + " / 100" : "未評価"}
+          </h3>
+        </div>
+        {d.ratings?.[id] && (
+          <div className="meta">
+            {d.ratings[id].why}
+            {d.ratings[id].source && (
+              <div className="supportquote">
+                <small>照合用の原文</small>
+                <br />
+                {d.ratings[id].source}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <details open>
+        <summary>語句の一致度 {p.score} / 100</summary>
+        <p className="hint">
+          タイトル一致　{p.ti.join("、") || "なし"}
+          <br />
+          抄録のみの一致　{p.ab.join("、") || "なし"}
+          <br />
+          語句の一致に基づく目安です。
+        </p>
+      </details>
+      <details open>
+        <summary>Abstract</summary>
+        <p className="abstract">{p.abstract || "抄録の登録がありません。"}</p>
+      </details>
+      <label className="field">
+        自分のメモ
+        <textarea
+          rows={4}
+          value={note}
+          placeholder="気づいたことや引用したい箇所…"
+          onChange={(e) => set(e.target.value)}
+          onBlur={() => patch("notes", id, note)}
+        />
+      </label>
+      <div className="row between">
+        <small>入力欄を離れると保存</small>
+        <button
+          className="btn small"
+          onClick={() => patch("seen", id, !d.seen.includes(id))}
+        >
+          {d.seen.includes(id) ? "未読に戻す" : "既読にする"}
+        </button>
+      </div>
+    </div>
+  );
+}
+export default function Paper() {
+  const { track } = useActivity();
+  const [d, set] = useState(),
+    [view, choose] = useState("all"),
+    [topic, pick] = useState(""),
+    [q, search] = useState(""),
+    [sort, order] = useState("rel"),
+    [id, open] = useState(""),
+    [busy, doing] = useState(false),
+    [settings, edit] = useState(false),
+    [page, go] = useState(0),
+    [oa, toggle] = useState(false),
+    [err, error] = useState(""),
+    [working, rating] = useState("");
+  const shelf=useShelf(d,set)
+  const [pane,navigate]=useState('feed')
+  const dragging=useRef(null)
+  async function fileInto(e,g){
+   if(!dragging.current)return
+   e.preventDefault()
+   e.currentTarget.classList.remove('file-hover')
+   const ids=dragging.current;dragging.current=null
+   if(await shelf.change('collection',{action:'add',id:g.id,ids}))notice('「'+g.name+'」に整理しました。')
+  }
+  const [folder,selectFolder]=useState(''),[panel,display]=useState(null),[chosen,select]=useState([])
+  const [period,month]=useState(''),[layout,arrange]=useState(localStorage.getItem('radar:layout')||'list')
+  const [only,limit]=useState('any')
+  const [thin,weight]=useState(localStorage.getItem('radar:weight')||'light')
+  function jump(target,param=''){
+    navigate('feed');choose(target==='theme'?'all':target)
+    selectFolder(target==='folder'?param:'');pick(target==='theme'?param:'')
+    month(target==='read'&&param!==shelf.month?param:'');search('');toggle(false);limit('any');go(0);open('')
+    if(target==='digest')order('digest')
+    else if(sort==='digest')order('rel')
+    if(target!=='all'&&layout!=='list')arrange('list')
+  }
+  const lastTry = useRef(0),
+    list = useRef();
+  async function update(ops) {
+    doing(true);
+    lastTry.current = Date.now();
+    try {
+      if (ops) {
+        const cfg = await api("papers", { op: "config", ...ops });
+        set(cfg);
+        edit(false);
+        jump("all");
+      }
+      const data = await track("新着論文を取得中…", () =>
+        api("papers", { op: "refresh" }),
+      );
+      set(data);
+      error("");
+      notice(
+        data.errors.length
+          ? data.errors.join("\n")
+          : "論文リストを更新しました",
+        !!data.errors.length,
+      );
+    } catch (e) {
+      fail(e);
+      error(e.message);
+    } finally {
+      doing(false);
+    }
+  }
+  useEffect(() => {
+    api("papers")
+      .then(set)
+      .catch((e) => error(e.message));
+  }, []);
+  useEffect(() => {
+    if (!d) return;
+    const check = () => {
+      if (
+        d.auto &&
+        !busy &&
+        new Date(d.last || 0).toDateString() !== new Date().toDateString() &&
+        Date.now() - lastTry.current > 1800000
+      )
+        update();
+    };
+    check();
+    const h = setInterval(check, 240000);
+    return () => clearInterval(h);
+  }, [d, busy]);
+  async function patch(op, uid, value) {
+    try {
+      await api("papers", { op, uid, value });
+      set((prev) => ({
+        ...prev,
+        [op]: Array.isArray(prev[op])
+          ? [...prev[op].filter((k) => k !== uid), ...(value ? [uid] : [])]
+          : { ...prev[op], [uid]: value },
+      }));
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function rate(batch) {
+    rating("評価中…");
+    let i = 0;
+    try {
+      for (let p of batch) {
+        rating("評価中 " + ++i + " / " + batch.length);
+        const source = [
+          p.title,
+          ...(p.abstract || "")
+            .slice(0, 3800)
+            .split(/(?<=[.?!])\s+(?=[A-Z])/)
+            .filter(Boolean),
+        ];
+        const raw = await ask(
+          "研究テーマに対する論文の関連度を評価します。タイトルと抄録にある具体的な根拠に限る。直接の研究対象は80〜100、方法を転用できる場合は50〜79、周辺分野は20〜49、無関係なら0〜19。JSONのみ。キーscoreは0から100の整数、whyは研究との関係を日本語1文で簡潔に示す。sourceNoは根拠として選んだ原文の文番号（0始まり）。検索キーワードを論文の結果と混同しない。専門用語や色素名は原文の英語表記を保つ。",
+          {
+            検索キーワード: p.ti.concat(p.ab).length
+              ? p.ti.concat(p.ab)
+              : p.topics,
+            原文: source.map((s, i) => i + " " + s),
+          },
+          'この1件を評価してください。JSON例 {"score":45,"why":"具体的な理由","sourceNo":1}',
+          true,
+        );
+        let result = JSON.parse(raw);
+        if (
+          !Number.isFinite(Number(result.score)) ||
+          Number(result.score) < 0 ||
+          Number(result.score) > 100 ||
+          !result.why
+        )
+          throw Error("AIの評価を読み取れませんでした。再度お試しください。");
+        await patch("ratings", p.uid, {
+          score: Math.round(Number(result.score)),
+          why: String(result.why).slice(0, 350),
+          source: source[Number(result.sourceNo)] || source[0],
+        });
+      }
+      notice(batch.length + " 件を評価しました。");
+    } catch (e) {
+      fail(e);
+    } finally {
+      rating("");
+    }
+  }
+  const all=useMemo(()=>d?.papers.map(a=>{
+    const p=score(a,d)
+    p.cache=d.pdfs[p.uid]
+    p.progress=shelf.progress[bookId(p)]
+    p.available=!!(p.cache||p.progress?.book||p.progress?.queued)
+    p.results=!!(p.progress?.translations||p.progress?.figures)
+    return p
+  })||[],[d,shelf.progress])
+  const live=all
+  const {manual,themes}=useMemo(()=>collections(d,all),[d,all])
+  const current=manual.find(c=>c.id===folder)
+  const digestIds=new Map((d?.digest.ids||[]).map((id,i)=>[id,i]))
+  const groups={
+    all,unread:all.filter(p=>!d.seen.includes(p.uid)),saved:all.filter(p=>d.saved.includes(p.uid)||d.notes[p.uid]),
+    tool:all.filter(p=>p.tool),read:all.filter(p=>readIn(d,p.uid,period||shelf.month)),
+    pdf:all.filter(p=>p.available),results:all.filter(p=>p.results),digest:all.filter(p=>digestIds.has(p.uid)),
+    folder:all.filter(p=>current?.members.has(p.uid))
+  }
+  const title=topic||current?.name||(view==='read'&&period?period+' の読了':views.find(v=>v[0]===view)?.[1])||'文献'
+  const categories=p=>manual.filter(g=>g.members.has(p.uid))
+  const picked=new Set(chosen)
+  const byUid=new Map(all.map(p=>[p.uid,p]))
+  const selected=chosen.map(id=>byUid.get(id)).filter(Boolean)
+  const checked=items=>items.length>0&&items.every(a=>picked.has(a.uid))
+  const clear=ids=>select(v=>ids?v.filter(k=>!ids.includes(k)):[])
+  const mark=items=>{
+   const ids=items.map(x=>x.uid)
+   if(checked(items))clear(ids)
+   else select(v=>Array.from(new Set([...v,...ids])))
+  }
+  const rows = groups[view]
+    .filter(
+      (p) =>
+        (!oa || p.oa) &&
+        (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='unfiled'&&!categories(p).length)) &&
+        (!topic || p.topics.includes(topic)) &&
+        [p.title, p.doi, p.journal, p.authors, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name)]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.trim().toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        (sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
+          ? (d.ratings?.[b.uid]?.score ?? -1) -
+            (d.ratings?.[a.uid]?.score ?? -1)
+          : sort === "rel"
+            ? b.score - a.score
+            : 0) ||
+        b.date.localeCompare(a.date) ||
+        a.title.localeCompare(b.title),
+    );
+  const start = Math.min(page, Math.max(0, Math.ceil(rows.length / 20) - 1));
+  const sections=layout==='list'?null:makeSections(rows,layout==='theme'?themes:manual)
+  const shown=sections?rows:rows.slice(start*20,start*20+20)
+  const p =
+    (view === "unread" && id && live.find((item) => item.uid === id)) ||
+    shown.find((p) => p.uid === id) ||
+    shown[0];
+  useEffect(() => {
+    go(0);
+    open("");
+  }, [topic, view, q, sort, oa, folder, period, layout, only]);
+  useEffect(() => {
+    list.current?.scrollTo(0, 0);
+  }, [start, topic, view, q, sort, oa]);
+  function output() {
+    csv(
+      "PaperRadar.csv",
+      rows.map((p) => ({
+        title: p.title,
+        authors: p.authors,
+        date: p.date,
+        journal: p.journal,
+        doi: p.doi,
+        url: p.url,
+        keyword_score: p.score,
+        AI_score: d.ratings?.[p.uid]?.score ?? "",
+        AI_reason: d.ratings?.[p.uid]?.why || "",
+        source: d.ratings?.[p.uid]?.source || "",
+        topic: p.topics.join("; "),
+        categories: categories(p).map(c=>c.name).join("; "),
+        read_dates:(d.readingLog[p.uid]||[]).join("; "),
+        pdf:p.available?"PDF":"",
+        translations:p.progress?.translations||0,
+        figures:p.progress?.figures||0,
+        abstract: p.abstract,
+        summary: d.summaries[p.uid] || "",
+        note: d.notes[p.uid] || "",
+      })),
+    );
+  }
+  function ris() {
+    save(
+      "PaperRadar.ris",
+      rows
+        .map((p) =>
+          [
+            "TY  - JOUR",
+            "TI  - " + p.title,
+            ...p.authors.split(", ").map((a) => "AU  - " + a),
+            "JO  - " + p.journal,
+            "PY  - " + p.date.slice(0, 4),
+            "DO  - " + p.doi,
+            "UR  - " + p.url,
+            "AB  - " + p.abstract,
+            "ER  - ",
+          ].join("\r\n"),
+        )
+        .join("\r\n\r\n"),
+    );
+  }
+  function entry(a){
+   const done=shelf.readIds.has(a.uid),selected=p?.uid===a.uid
+   return (<article
+                  tabIndex={0}
+                  draggable="true"
+                  onDragStart={e=>{dragging.current=picked.has(a.uid)?chosen:[a.uid];dragPaper(e,a)}}
+                  onDragEnd={()=>{dragging.current=null;document.querySelectorAll('.file-hover').forEach(b=>b.classList.remove('file-hover'))}}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === e.currentTarget) e.currentTarget.click();
+                  }}
+                  className={"entry panel " + (selected ? "selected" : "")+(picked.has(a.uid)?" ticked":"")}
+                  key={a.uid}
+                  onClick={() => {
+                    open(a.uid);
+                    navigate('read')
+                    document.querySelector('.reading')?.scrollTo(0,0)
+                    if (!d.seen.includes(a.uid)) patch("seen", a.uid, true);
+                  }}
+                >
+                  <div className="row">
+                    <input type="checkbox" aria-label={'選択 '+a.title} checked={picked.has(a.uid)} onClick={e=>e.stopPropagation()} onChange={()=>mark([a])}/>
+                    <span className="points" title="語句の一致に基づく目安">
+                      一致度 <b>{a.score}</b>
+                    </span>
+                    {d.ratings?.[a.uid] && (
+                      <span className="points">
+                        <Sparkles size={12} /> AI{" "}
+                        <b>{d.ratings[a.uid].score}</b>
+                      </span>
+                    )}
+                    <span className="cut muted grow">{a.journal}</span>
+                    <small>{a.date}</small>
+                    {badge(d.saved.includes(a.uid), () =>
+                      patch("saved", a.uid, !d.saved.includes(a.uid)),
+                    )}
+                  </div>
+                  <h3>
+                    {!d.seen.includes(a.uid) && <i className="dot" />}
+                    {a.title}
+                  </h3>
+                  <div className="row wrap">
+                    {done&&<span className="pill mint"><CheckCheck size={13}/> 読了</span>}
+                    {a.available&&<span className="pill pdf-label">PDF</span>}
+                    {a.progress?.translations>0&&<span className="pill result-label">訳 {a.progress.translations}区分</span>}
+                    {a.progress?.figures>0&&<span className="pill result-label">図 {a.progress.figures}枚</span>}
+                    {categories(a).map(c=><span className="pill group-label" key={c.id}>{c.name}</span>)}
+                    {a.topics.map((t) => (
+                      <span className="pill neutral" key={t}>
+                        {t}
+                      </span>
+                    ))}
+                    {a.oa && <span className="pill mint">OA</span>}
+                    {a.tool && <span className="pill yellow">ブログ候補</span>}
+                    {d.summaries[a.uid] && (
+                      <Sparkles className="accent" size={15} />
+                    )}
+                    <Cite paper={a} compact />
+                  </div>
+                </article>)
+  }
+  return (
+    <Shell
+      help={
+        <>
+          <h3>論文をウォッチ</h3>
+          <p>
+            テーマ設定で検索語を登録します。初回と日付が変わった後の起動時、またはアプリ表示中に自動更新します。取得は各テーマにつき新着35件までです。全件を網羅する文献レビューには使えません。期間は初回公開日を基準にします。
+          </p>
+          <h3>一致度・AI評価・ブログ候補</h3>
+          <p>
+            「AI評価」は指定した論文とウォッチテーマの関係をAIが推定します。「先頭5件を評価」は絞り込み結果の先頭5件までを処理します。テーマを変更するとAI評価はリセットされます。以下は語句一致度の計算です。
+          </p>
+          <p>
+            検索結果に30点、タイトルに語句を含むと35点、抄録だけに一致する語句があれば15点、一致語ごとに10点（最大20点）、2つ目以降のテーマごとに10点を加え、100点を上限とします。ブログ候補はソフトウェア関連語による自動分類です。
+          </p>
+          <h3>整理と読了</h3><p>「カテゴリー」の＋でグループを作れます。複数の論文にチェックを入れて「分類」から追加できます。左のカテゴリーへのドラッグにも対応しています。「カテゴリー別」「テーマ別」では複数に属する論文が各見出しに表示されます。合計と選択は重複を除きます。</p>
+          <p>「読了にする」で今月の読了数に加算されます。グラフの月を押すとその月に読んだ論文が開きます。設定から目標を調整できます。</p>
+          <h3>AI新着と一括翻訳</h3><p>「AI新着」で期間や上限を設定し、取得した論文を選択して「Folioで一括翻訳」を押します。既存の待機分と一緒に登録されるため、Folioの開始ボタンを押す前に対象とモデルを確認してください。</p>
+          <h3>保存と書き出し</h3>
+          <p>
+            論文をクリックすると未読から外れます。読了には数えません。しおりか自分のメモが付いている論文は保存済みに残ります。表示条件に一致する全ページをCSVまたはRISで保存できます。
+          </p>
+          <h3>Folioで精読</h3><p>「Folioで精読」でEurope PMCとPMCの公開アーカイブに論文IDを照会し、見つからない場合はDOIや文献ページから公開PDFを探します。手元のファイルは「PDFを選択」で、以前に取り込んだPDFは「本棚」で紐付けられます。画面上部のFolioから複数PDFをまとめて処理できます。</p><h3>Wordで引用</h3>
+          <p>
+            論文の「引用」を本文にドラッグします。クリックするとWord用の引用をコピーします。「連携・更新」から専用テンプレートを追加し、Wordの「Paper Radar」→「引用を更新」を押します。テンプレートを使わない場合は「アプリで更新」で保存した原稿を選びます。
+          </p>
+        </>
+      }
+      actions={
+        <>
+          <Visual
+            rows={rows}
+            p={p}
+            d={d}
+            context={
+              title +
+              (q ? " ・ " + q : "") +
+              (oa ? " ・ OAのみ" : "") +
+              "　／　絞り込み後の全ページ"
+            }
+          />
+          <button
+            className="btn"
+            disabled={!d || busy || !!working}
+            data-topics=""
+            onClick={() => edit(true)}
+          >
+            <Settings2 />
+            テーマ設定
+          </button>
+          <button className="btn lib-sync" aria-label="テーマの文献一覧を更新" onClick={() => update()} disabled={busy} title="テーマの文献一覧を更新">
+            {busy ? (
+              <Busy text="取得中…" />
+            ) : (
+              <>
+                <RefreshCw />
+                <span>一覧更新</span>
+              </>
+            )}
+          </button>
+          <button className="primary lib-ai" disabled={!d} onClick={()=>display({type:"news"})}><Sparkles/>AI新着</button>
+        </>
+      }
+    >
+      {!d ? (
+        <div className="empty">{err || <Busy text="読み込み中…" />}</div>
+      ) : (
+        <main data-weight={thin} data-pane={pane}>
+          <nav className="mini-tabs" aria-label="表示エリア">{[['side','ライブラリ'],['feed','文献一覧'],['read','詳細・読了']].map(([id,n])=><button key={id} aria-pressed={pane===id} onClick={()=>navigate(id)}>{n}</button>)}</nav>
+          <aside className="pane paperleft scroll">
+            <h4>ライブラリ</h4>
+            {views.map(([k, label, I]) => (
+              <button
+                key={k}
+                className={"nav " + (k === view && !topic ? "on" : "")}
+                onClick={() => {
+                  jump(k);
+                }}
+              >
+                <I size={17} />
+                <span className="grow">{label}</span>
+                <small>{k==="read"?shelf.readIds.size:groups[k].length}</small>
+              </button>
+            ))}
+            <hr className="rule" />
+            <div className="row between"><h4>カテゴリー</h4><button className="icon" title="カテゴリー管理" onClick={()=>display({type:'folders',ids:chosen})}><Plus/></button></div>
+            {manual.map(g=><button key={g.id} className={'nav '+(g.id===folder?'on':'')} title="ここに論文をドロップして分類" onDragOver={e=>{if(dragging.current){e.preventDefault();e.dataTransfer.dropEffect="copy";e.currentTarget.classList.add("file-hover")}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove("file-hover")}} onDrop={e=>fileInto(e,g)} onClick={()=>jump('folder',g.id)}>
+              <i className="dot" style={{background:g.color}}/><span className="grow cut">{g.name}</span><small>{g.ids.length}</small>
+            </button>)}
+            {!manual.length&&<button className="nav make-group" onClick={()=>display({type:'folders',ids:chosen})}><FolderPlus size={16}/>カテゴリーを作成</button>}
+            <hr className="rule" />
+            <div className="row between">
+              <h4>ウォッチテーマ</h4>
+              <button
+                className="icon"
+                title="テーマを編集"
+                onClick={() => edit(true)}
+              >
+                <Plus />
+              </button>
+            </div>
+            {d.topics.map(([t, w], i) => (
+              <button
+                key={t}
+                title={w}
+                className={"nav " + (topic === t ? "on" : "")}
+                onClick={() => {
+                  jump("theme",t===topic?"":t);
+                }}
+              >
+                <i
+                  className="dot"
+                  style={{ background: colors[i % colors.length] }}
+                />
+                <span className="grow cut">{t}</span>
+                <small>{live.filter((p) => p.topics.includes(t)).length}</small>
+              </button>
+            ))}
+            <div className="grow" />
+            <div className="statusbox">
+              <h4 className="row">
+                <Radar size={16} />
+                Europe PMC
+              </h4>
+              <small>
+                {d.last ? "最終更新 " + d.last.replace("T", " ") : "取得待ち"}
+                <br />
+                {d.background
+                  ? "バックグラウンド更新 · "
+                  : d.auto
+                    ? "自動更新オン · "
+                    : ""}
+                検索対象 {d.days}日間
+              </small>
+            </div>
+          </aside>
+          <section className="center feed">
+            <div className="row between">
+              <h1 className="cut">
+                {title}{" "}
+                <small>{rows.length} 件</small>
+              </h1>
+              <div className="row">
+                <button
+                  className="btn"
+                  disabled={!!working || !rows.length || busy}
+                  onClick={() => rate(rows.slice(0, 5))}
+                >
+                  {working ? (
+                    <Busy text={working} />
+                  ) : (
+                    <>
+                      <Sparkles />
+                      先頭5件をAI評価
+                    </>
+                  )}
+                </button>
+                <Menu
+                  button={
+                    <>
+                      <Download />
+                      書き出し
+                    </>
+                  }
+                >
+                  <button onClick={output}>CSV（メモつき）</button>
+                  <button onClick={ris}>RIS（文献管理用）</button>
+                </Menu>
+              </div>
+            </div>
+            {shelf.status.running&&<div className="lib-running row"><Busy text={shelf.status.phase}/><small>{shelf.status.total?shelf.status.done+' / '+shelf.status.total:''}</small><span className="grow"/><button className="btn" onClick={shelf.stop}>停止</button></div>}
+            {view==='digest'&&<News d={d} shelf={shelf} settings={()=>display({type:'news'})}/>}
+            <div className="row filters wrap">
+              <label className="search grow">
+                <Search size={16} />
+                <input
+                  value={q}
+                  onChange={(e) => search(e.target.value)}
+                  placeholder="タイトル・抄録・著者を検索"
+                />
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={oa}
+                  onChange={(e) => toggle(e.target.checked)}
+                />
+                OAのみ
+              </label>
+              <select
+                aria-label="並び順"
+                value={sort}
+                onChange={(e) => order(e.target.value)}
+              >
+                {view==='digest'&&<option value="digest">取得順</option>}
+                <option value="rel">一致度順</option>
+                <option value="ai">AI評価順</option>
+                <option value="new">新着順</option>
+              </select>
+            </div>
+            <div className="lib-tools row wrap">
+             <label className="check" title="全ページの検索結果を選択"><input type="checkbox" disabled={!rows.length} checked={checked(rows)} onChange={()=>mark(rows)}/>全件</label>
+             <select aria-label="表示のまとめ方" value={layout} onChange={e=>{arrange(e.target.value);localStorage.setItem('radar:layout',e.target.value)}}>
+              <option value="list">一覧表示</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
+             </select>
+             <select aria-label="保存状態" value={only} onChange={e=>limit(e.target.value)}>
+              <option value="any">すべての状態</option><option value="pdf">PDFあり</option><option value="missing">PDFなし</option><option value="todo">訳文・図解なし</option><option value="translated">訳文あり</option><option value="art">図解あり</option><option value="unfiled">未分類</option>
+             </select>
+             <span className="grow"/>
+             {!selected.length&&<button disabled={!rows.length} className="batch-intro" title="複数の論文にチェックを付けると一括翻訳できます" onClick={()=>{if(rows.length)mark(rows.slice(0,10));else notice('論文がありません。')}}><ListFilter size={14}/>先頭{Math.min(rows.length,10)}件を選択</button>}
+             <select aria-label="タイトルの太さ" value={thin} onChange={e=>{weight(e.target.value);localStorage.setItem('radar:weight',e.target.value)}}>
+              <option value="light">細字</option><option value="regular">標準</option>
+             </select>
+            </div>
+            <BatchBar papers={selected} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
+            {(d.errors.length > 0 || err) && (
+              <p className="hint error">{err || d.errors.join(" ")}</p>
+            )}
+            <div className="scroll grow" ref={list}>
+              {sections?sections.map(g=><Section key={g.id} group={g} select={mark} checked={checked(g.items)} entry={entry}/>):shown.map(entry)}
+              {!rows.length && (
+                <div className="empty">
+                  {view==='digest'&&!shelf.status.running&&!d.digest.ids?.length ? <><Sparkles size={30}/><span>{d.digest.at?'この期間の該当論文は0件です。':'AI新着の条件を設定してください。'}</span><button className="btn" onClick={()=>display({type:'news'})}>期間・テーマを選ぶ</button></> : busy ? (
+                    <Busy text="論文を取得しています…" />
+                  ) : (
+                    <>
+                      <BookOpen size={32} />
+                      条件に一致する論文がありません。
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+            {!sections&&<Pager
+              page={start}
+              count={rows.length}
+              size={20}
+              go={(v) => {
+                open("");
+                go(v);
+              }}
+            />}
+          </section>
+          <aside className="pane scroll reading">
+            <Metrics d={d} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
+            {p&&<div className="lib-file-actions row wrap">
+             <button aria-pressed={shelf.readIds.has(p.uid)} onClick={()=>shelf.mark([p.uid],!shelf.readIds.has(p.uid))}><CheckCheck size={16}/>{shelf.readIds.has(p.uid)?'今月読了済み':'読了にする'}</button>
+             <button onClick={()=>display({type:'folders',ids:[p.uid]})}><FolderPlus size={15}/>分類{categories(p).length?' '+categories(p).length:''}</button>
+             {!!d.seen.includes(p.uid)&&<button onClick={()=>patch('seen',p.uid,false)}>未読に戻す</button>}
+            </div>}
+            {p && <ReadPaper key={"open:"+p.uid} paper={p}/>}
+            <WordTools paper={p} />
+            {p ? (
+              <Detail
+                key={p.uid}
+                p={p}
+                d={d}
+                patch={patch}
+                rate={rate}
+                working={working}
+              />
+            ) : (
+              <div className="empty">
+                <FileText size={33} />
+                論文を選ぶと詳細を表示します。
+              </div>
+            )}
+          </aside>
+          {panel?.type==='folders'&&<Folders d={d} ids={panel.ids} change={shelf.change} close={()=>display(null)} jump={id=>id?jump('folder',id):jump('all')}/>}
+          {panel?.type==='news'&&<Discovery d={d} shelf={shelf} close={()=>display(null)} jump={()=>jump('digest')}/>}
+          {settings && <Config d={d} close={() => edit(false)} save={update} />}
+        </main>
+      )}
+    </Shell>
+  );
+}
+
+

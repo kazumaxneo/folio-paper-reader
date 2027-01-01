@@ -1,0 +1,74 @@
+"""Paper Radar collections and reading history. All edits share papers.LOCK."""
+import datetime as dt
+import uuid
+import papers
+
+def defaults(d):
+    d.setdefault('collections', [])
+    d.setdefault('readingLog', {})
+    d.setdefault('goal', 10)
+    d.setdefault('pdfs', {})
+    d.setdefault('digest', {})
+    d.setdefault('discovery', {
+        'topic':'', 'period':'month', 'limit':10, 'oa':False,
+        'pdf':True, 'rank':'new', 'ai':True, 'every':1 if d.get('auto') else 0,
+    })
+    return d
+
+def settings(d, v):
+    topic = v['topic']
+    if topic and topic not in [t[0] for t in d['topics']]:
+        raise ValueError('ウォッチテーマを選んでください。')
+    if v['period'] not in ('month', '7','30','90','365') or v['rank'] not in ('new','ai') or int(v['every']) not in (0,1,7,30):
+        raise ValueError('取得条件を確認してください。')
+    n = int(v['limit'])
+    if not 1 <= n <= 30:
+        raise ValueError('取得上限は1〜30件です。')
+    d['discovery'] = dict(topic=topic, period=v['period'], limit=n, every=int(v['every']),
+                          oa=bool(v['oa']), pdf=bool(v['pdf']), ai=bool(v['ai']) or v['rank']=='ai', rank=v['rank'])
+
+def edit(d, body):
+    op=body['op']
+    known={p['uid'] for p in d['papers']}
+    ids=list(dict.fromkeys(body.get('ids',[])))
+    if not set(ids)<=known:
+        raise ValueError('文献一覧を再読み込みしてください。')
+    if op=='reading':
+        today=dt.date.today().isoformat()
+        for uid in ids:
+            dates=d['readingLog'].get(uid,[])
+            dates=[date for date in dates if date[:7]!=today[:7]]
+            if body['value']:
+                dates.append(today)
+                if uid not in d['seen']: d['seen'].append(uid)
+            if dates: d['readingLog'][uid]=dates
+            else: d['readingLog'].pop(uid,None)
+    elif op=='goal':
+        n=int(body['value'])
+        if not 1<=n<=999: raise ValueError('目標は1〜999本です。')
+        d['goal']=n
+    elif op=='collection':
+        groups=d['collections']
+        name=str(body.get('name','')).strip()
+        action=body['action']
+        if action in ('new','rename'):
+            if not 1<=len(name)<=40: raise ValueError('カテゴリー名は1〜40文字です。')
+            if any(c['name'].casefold()==name.casefold() and c['id']!=body.get('id') for c in groups):
+                raise ValueError('同名のカテゴリーがあります。')
+        if action=='new':
+            groups.append(dict(id=uuid.uuid4().hex, name=name, ids=ids))
+        else:
+            group=next((c for c in groups if c['id']==body['id']),None)
+            if not group: raise ValueError('カテゴリーが見つかりません。')
+            if action=='rename': group['name']=name
+            elif action=='delete': groups.remove(group)
+            elif action=='add': group['ids']=list(dict.fromkeys(group['ids']+ids))
+            elif action=='remove':
+                excluded=set(ids)
+                group['ids']=[i for i in group['ids'] if i not in excluded]
+            else: raise ValueError('カテゴリー操作が不明です。')
+    elif op=='preferences':
+        settings(d,body['value'])
+    else: raise ValueError('操作が不明です。')
+    papers.store(d)
+    return d

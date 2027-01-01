@@ -9,7 +9,8 @@ const port = Number(process.env.FOLIO_PORT||8796)
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('FOLIO_PORT の値を確認してください。')
 const codex=require('./codex.cjs')
 const tutor=require('./tutor.cjs')
-const version = 'folio-public-2.2.1'
+const version='folio-public-3.0.0'
+const radar=require('../Core/routes.cjs')
 const host = '127.0.0.1'
 const origin = 'http://' + host + ':' + port
 const responsesURL = 'https://api.openai.com/v1/responses'
@@ -321,9 +322,11 @@ const server=http.createServer(async(req,res)=>{
   function json(code,value) {if (!res.destroyed) end(code,JSON.stringify(value))}
   if (req.headers.host!==origin.slice(7) || req.headers.origin && req.headers.origin!==origin) return end(403)
   res.setHeader('Cache-Control','no-store')
-  res.setHeader('X-Frame-Options','DENY')
+  res.setHeader('X-Frame-Options','SAMEORIGIN')
   res.setHeader('X-Content-Type-Options','nosniff')
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; frame-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  if(req.url.startsWith('/radar/')||['/paper','/ping','/radar.js','/radar.css','/paper.ico','/paper.webp','/plates.webp','/newsreader.woff2'].includes(req.url))return radar.handle(req,res,end,json,origin)
+  if(req.url==='/?v=2.22'||req.url==='/study/')req.url='/'
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; frame-src blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
   if (/^\/(?:\?v=(?:1\.[123456789]|2\.(?:[0-9]|10(?:\.[12])?|11|12(?:\.1)?|13|14)))?$/.test(req.url)&&req.method==='GET') {
     res.setHeader('Content-Type','text/html;charset=utf-8')
     const file=fs.createReadStream(path.join(__dirname,'../dist/Folio.html'))
@@ -331,7 +334,7 @@ const server=http.createServer(async(req,res)=>{
     res.once('close',()=>file.destroy())
     return file.pipe(res)
   }
-  if(req.url==='/busy'&&req.method==='GET')return json(200,{busy:!!running.size||runner.store.busy()||require('./dictation.cjs').busy()})
+  if(req.url==='/busy'&&req.method==='GET')return json(200,{busy:radar.busy()||!!running.size||runner.store.busy()||require('./dictation.cjs').busy()})
   if(req.url==='/models'||req.url.startsWith('/models/')){
     const setup=req.url==='/models/prepare'||req.url==='/models/download'||req.url==='/models/folder'
     const locked=()=>[...running.values()].some(v=>v.local)
@@ -450,7 +453,7 @@ const server=http.createServer(async(req,res)=>{
   }
 })
 const listen=()=>new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,host,ok)})
-function stop(){for(const v of running.values())v.controller.abort();clearTimeout(idle);runner.stop();if(server.listening)server.close()}
+function stop(){radar.stop();for(const v of running.values())v.controller.abort();clearTimeout(idle);runner.stop();if(server.listening)server.close()}
 async function exists(){
   try{
     const res=await fetch(origin+'/status',{signal:AbortSignal.timeout(1500)})

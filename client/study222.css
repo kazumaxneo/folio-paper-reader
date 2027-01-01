@@ -1,0 +1,8 @@
+body[data-d="0"]{--bg:#fdfbf5;--ink:#163833;--ac:#125f53;--bar:#f3f2e9;--line:#dbdfd4;--sub:#516962;--muted:#586c66;--soft:#e1eee5}
+body[data-d="2"]{--bg:#102426;--ink:#e7e9e1;--bar:#172f30;--ac:#99d4c2;--line:#304949;--sub:#b1c4bc;--muted:#aac0b9;--soft:#234740}
+#libraryPane #returnShelf{color:var(--ac);font-weight:600}
+#libraryPane .researchTools{background:var(--soft);border-radius:10px;border:0}
+#libraryPane .researchTools button:hover{background:var(--bg)}
+#studyBack{margin-bottom:8px;color:var(--ac)}
+#libraryPane{overflow-y:auto}
+#libraryPane>.nav{flex-shrink:0}

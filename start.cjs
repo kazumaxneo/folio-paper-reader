@@ -6,10 +6,10 @@ const service = require('./server/service.cjs')
 function openBrowser() {
   if (process.env.FOLIO_NO_OPEN === '1') return
   const [program, args] = process.platform === 'win32'
-    ? [path.join(process.env.SystemRoot, 'System32', 'rundll32.exe'), ['url.dll,FileProtocolHandler', service.origin]]
-    : [process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', [service.origin]]
+    ? [path.join(process.env.SystemRoot, 'System32', 'rundll32.exe'), ['url.dll,FileProtocolHandler', service.origin+'/paper']]
+    : [process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', [service.origin+'/paper']]
   execFile(program, args, { windowsHide: true }, err => {
-    if (err) console.log('ブラウザで開いてください　' + service.origin)
+    if (err) console.log('ブラウザで開いてください　' + service.origin+'/paper')
   })
 }
 
@@ -24,7 +24,7 @@ async function start() {
   }
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, service.stop)
   process.once('exit', service.stop)
-  console.log('Folio  ' + service.origin + '    Ctrl+C で終了')
+  console.log('Folio  ' + service.origin+'/paper' + '    Ctrl+C で終了')
   openBrowser()
 }
 

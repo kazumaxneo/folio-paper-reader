@@ -329,7 +329,7 @@ const imp = (() => {
         table.put(saved,key);table.delete('skip:'+book.id+':'+idx)
       }
     })
-    Object.assign(row,saved,{untranslated:false,skipInfo:null})
+    Object.assign(row,saved,{untranslated:false,skipInfo:null});if(parent!==window)parent.postMessage({type:'folio-persist',id:book.id},location.origin)
     if(!saved.sectionParts&&!saved.edited&&saved.j&&saved.to==='ja'){
       const v=translation32.inspect(saved.flowSource||readable.text(row),saved.j,saved.from,saved.to,saved.combined)
       if(v.problem){row.untranslated=true;row.flag=invalidMessage}
@@ -634,7 +634,7 @@ const imp = (() => {
   const optional=new Set(['謝辞','著者の貢献','研究資金','データの利用','申告事項','補足情報','利益相反','免責事項','巻末の図説明','その他の情報'])
   const includesSection=(key,label)=>key===label||label.startsWith(key+' › ')
   const partReady=(r,c,i)=>!r.sectionParts||r.sectionParts[i]?.text===c.text&&!!r.sectionParts[i].j
-  function sections(only=null){
+  function sections(only=null,allChunks=null){
     const labels=new Map(),byRow=new Map(),omitted=new Set(),targets=new Map()
     const resultHeading=rows.some(r=>typeset.sectionBlock(r)?.lines.some(x=>x.major&&x.label.startsWith('結果')))
     let main='本文',key=main,afterRefs=false
@@ -678,10 +678,16 @@ const imp = (() => {
         const parent=targets.get(c.label.split(' › ')[0])
         if(parent)parent.missing=true
       })
+      if(allChunks)allChunks.set(r,chunks)
       if(chunks.some(c=>c.on&&typeset.prose(r,c.text)))byRow.set(r,chunks)
       if(biblio.part(r))afterRefs=true
     }
     return {labels,byRow,omitted,targets}
+  }
+  function paperChunks(){
+    const all=new Map()
+    sections(null,all)
+    return all
   }
   function chooseSection(index,value){
     if(blocked())return
@@ -897,7 +903,7 @@ const imp = (() => {
     return '<div class="toolDeck" aria-label="翻訳設定"><div class="toolsTitle"><span role="status">'+(running?'翻訳中':paused?'停止中':'翻訳')+' <b>'+progress+'</b></span>'+extra+'</div>'+
       flowControls(action)+sectionUI(scope,lock)+(warnings.length?'<ul role="status" class="toolNotices">'+warnings.map(w=>'<li>'+w+'</li>').join('')+'</ul>':'')+'</div>'
   }
-  return {targetLanguage:()=>languages[to],omitted:()=>sections().omitted,chooseSection,sectionButtons,scopeToggle:v=>scopeOpen=v,readFile,loadBook,splitText,showError,languages,batchLang:(a,b)=>{from=a;to=b;paused=false;stopped=false},checkSaved,promptFor,artBusy,drawingBlocked,stopImages:pause=>atlas.stop(pause),restoreProgress,dismiss,groups,group,viewMode,sameLanguage:()=>from===to,one,access,refresh,translated,languageChange,sourceLang:()=>from==='auto'?'und':from,library, job, start, pause, warnings, edit, historyHTML, history, openStored, busy:blocked}
+  return {paperChunks,targetLanguage:()=>languages[to],omitted:()=>sections().omitted,chooseSection,sectionButtons,scopeToggle:v=>scopeOpen=v,readFile,loadBook,splitText,showError,languages,batchLang:(a,b)=>{from=a;to=b;paused=false;stopped=false},checkSaved,promptFor,artBusy,drawingBlocked,stopImages:pause=>atlas.stop(pause),restoreProgress,dismiss,groups,group,viewMode,sameLanguage:()=>from===to,one,access,refresh,translated,languageChange,sourceLang:()=>from==='auto'?'und':from,library, job, start, pause, warnings, edit, historyHTML, history, openStored, busy:blocked}
 })()
 function lib() {return imp.library()}
 function jobHTML() {return imp.job()}

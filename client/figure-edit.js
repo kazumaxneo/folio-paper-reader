@@ -27,7 +27,7 @@ async function artworkIO(id,k,blob,range,options={}){
    tx.oncomplete=()=>ok(out)
    tx.onabort=()=>fail(stale?Error('別の画面で更新されています。論文を開き直してください。'):tx.error||Error('空き容量を確認してください。'))
   })
-  if(id===idKey()&&k!==undefined)artRecords.set(k,result)
+  if(id===idKey()&&k!==undefined)artRecords.set(k,result);if(k!==undefined&&parent!==window)parent.postMessage({type:'folio-persist',id:id.slice(5)},location.origin)
   return result
  }finally{db.close()}
 }

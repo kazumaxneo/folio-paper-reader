@@ -1,0 +1,578 @@
+/* The instruments share the same scale, rendering and controls in both views. */
+.result-meter {
+  container-type: inline-size;
+  flex: none;
+  width: 100%;
+  padding: var(--space-16) var(--space-16) var(--space-8);
+}
+.meter-body {
+  display: grid;
+  grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+  align-items: center;
+  gap: var(--space-16);
+  max-width: calc(4 * var(--space-96));
+  margin-inline: auto;
+  perspective: 1200px;
+}
+.light-dial {
+  position: relative;
+  aspect-ratio: 1;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  background:
+    radial-gradient(ellipse at 26% 18%, white, transparent 56%),
+    linear-gradient(152deg, #fcfbfa, #e9e8e9);
+  border-radius: 50%;
+  box-shadow:
+    -3px -4px 12px #ffffffd9,
+    5px 11px 18px -4px #382b552f,
+    inset 1px 2px 3px #fff,
+    inset -1px -1px 2px #cac7d333;
+  transition: transform 0.35s var(--quick-glass);
+}
+.light-dial:active {
+  transform: rotateX(10deg) rotateY(-6deg) scale(1.035);
+  cursor: grabbing;
+}
+.light-dial > svg,
+.dial-value {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.dial-value {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #63606e;
+  font-size: var(--text-12);
+  line-height: 1.2;
+  gap: var(--space-2);
+  font-weight: 500;
+  transform: translateY(3%);
+}
+.dial-value span {
+  color: #282633;
+  font-family: Arial, var(--font-ui);
+  font-size: var(--text-28);
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.dial-value b {
+  font-weight: 500;
+}
+.dial-value sup {
+  font-size: var(--text-12);
+  line-height: 1.6;
+  vertical-align: top;
+  margin-left: var(--space-2);
+}
+.dial-glint {
+  width: 26%;
+  height: 18%;
+  position: absolute;
+  left: 37%;
+  top: 41%;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(1px) saturate(148%);
+  backdrop-filter: blur(1px) saturate(148%);
+  background:
+    radial-gradient(ellipse at 50% 38%, #fff1 32%, #fffa 64%, #fff4 74%),
+    linear-gradient(165deg, #fff9, transparent 40%, #fff6);
+  box-shadow:
+    inset 1px 1px 2px white,
+    inset -1px -2px 2px #fff9,
+    inset 0 0 6px #46354744,
+    0 2px 3px #3e30352e,
+    2px 4px 5px #31264c22;
+}
+.dial-glint:before,
+.dial-glint:after {
+  content: "";
+  position: absolute;
+  inset: 5% 15% 68%;
+  border-radius: 100%;
+  background: linear-gradient(90deg, #fff3, #fff 46%, #fff7);
+}
+.dial-glint:after {
+  inset: 75% 24% 8% 12%;
+  background: #fffd;
+  filter: blur(1px);
+}
+.meter-plots {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.plot-glass {
+  min-width: 0;
+  position: relative;
+  padding: var(--space-4) var(--space-12) var(--space-12);
+  border-radius: var(--radius-16);
+  background: var(--pearl);
+  box-shadow:
+    -2px -4px 12px #fff9,
+    var(--soft-lift);
+}
+.plot-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  line-height: 1.25;
+}
+.plot-label strong {
+  font-size: var(--text-12);
+  font-weight: 600;
+  color: #343045;
+}
+.plot-label button {
+  flex: none;
+  width: var(--control-32);
+  height: var(--control-32);
+  color: #625b7a;
+  margin-right: calc(-1 * var(--space-8));
+  border-radius: 50%;
+}
+.plot-label button:hover {
+  background: #fff;
+  color: #5722d4;
+}
+.plot-view,
+.no-measure {
+  display: flex;
+  width: 100%;
+  height: var(--space-48);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-8);
+  font-size: var(--text-12);
+  color: var(--muted);
+  padding: 0;
+}
+.plot-view {
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+.mini-graph {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.mini-shapes {
+  transform-origin: center;
+  animation: miniIn 0.34s cubic-bezier(0.22, 0.84, 0.27, 1);
+}
+@keyframes miniIn {
+  from {
+    opacity: 0.2;
+    transform: scaleY(0.65);
+  }
+}
+.plot-tip:not(:empty) {
+  z-index: 2;
+  pointer-events: none;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  transform: translateY(82%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-12);
+  padding: var(--space-4) var(--space-8);
+  background: #32294a;
+  color: white;
+  border-radius: var(--radius-8);
+  text-align: center;
+  box-shadow: var(--soft-lift);
+}
+.chart-picker {
+  position: relative;
+  display: flex;
+  height: var(--control-40);
+  border-radius: var(--radius-pill);
+  background: var(--pearl);
+  box-shadow: var(--soft-lift);
+  isolation: isolate;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.chart-picker .glass-slide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 25%;
+  pointer-events: none;
+  transform: translate3d(calc(var(--mode) * 100%), 0, 0);
+  transition: transform 0.43s var(--quick-glass);
+}
+.chart-picker[data-grip="true"] .glass-slide {
+  transform: translate3d(calc(var(--mode) * 100%), 0, 0) scale(1.12, 0.93);
+  transition-duration: 0.085s;
+}
+.chart-picker button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: inherit;
+  color: #625e72;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+  transition: color 0.18s;
+}
+.chart-picker button:active {
+  cursor: grabbing;
+}
+.chart-picker button svg {
+  pointer-events: none;
+}
+.chart-picker button[data-lit="true"] {
+  color: white;
+  filter: drop-shadow(0 1px 1px #32177669);
+}
+.chart-picker button:not([data-lit="true"]):hover {
+  color: #6134d3;
+}
+@container (max-width:260px) {
+  .meter-body {
+    gap: var(--space-8);
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  }
+  .dial-value span {
+    font-size: var(--text-20);
+  }
+  .plot-glass {
+    padding: var(--space-2) var(--space-8) var(--space-8);
+  }
+  .plot-view,
+  .no-measure {
+    height: var(--space-32);
+  }
+  .meter-plots {
+    gap: var(--space-8);
+  }
+  .chart-picker {
+    height: var(--control-32);
+  }
+  .chart-picker button svg {
+    width: var(--control-16);
+    height: var(--control-16);
+  }
+}
+@container (min-width:340px) {
+  .dial-value span {
+    font-size: var(--text-32);
+  }
+  .chart-picker {
+    height: var(--control-44);
+  }
+  .plot-view,
+  .no-measure {
+    height: var(--space-64);
+  }
+}
+@media (max-width: 1199px) {
+  .result-meter {
+    padding: var(--space-12) var(--space-12) var(--space-8);
+  }
+}
+@media (pointer: coarse) {
+  .chart-picker {
+    height: var(--control-44);
+  }
+  .plot-label button {
+    width: var(--control-40);
+    height: var(--control-40);
+  }
+}
+.meter-detail {
+  background:
+    radial-gradient(ellipse at 42% 18%, #fff 0%, transparent 70%),
+    linear-gradient(144deg, #f6f5f3, #e7e6ed);
+  border-radius: var(--radius-24);
+  border: 0;
+  padding: 0;
+  color: #2e2939;
+  width: min(94vw, calc(9 * var(--space-96)));
+  max-width: none;
+  max-height: 92dvh;
+  box-shadow:
+    0 24px 90px #14152154,
+    inset 1px 1px 3px white;
+  overscroll-behavior: contain;
+}
+.meter-detail[open] {
+  animation: paneIn 0.34s cubic-bezier(0.2, 0.85, 0.23, 1);
+}
+.meter-detail::backdrop {
+  background: #15142f66;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.meter-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  padding: var(--space-32);
+}
+.meter-sheet .row button {
+  border-radius: 50%;
+  background: var(--pearl);
+  box-shadow: var(--soft-lift);
+  width: var(--control-44);
+  height: var(--control-44);
+}
+.meter-detail h2 {
+  font-size: var(--text-24);
+}
+.meter-detail .meter-body {
+  width: 100%;
+  max-width: none;
+  gap: var(--space-40);
+  padding: var(--space-8) 0 var(--space-16);
+}
+.meter-detail .light-dial {
+  box-shadow:
+    -6px -8px 19px #ffffffbd,
+    7px 15px 24px #37303829,
+    inset 1px 2px 3px #fff9;
+}
+.meter-detail .dial-value {
+  font-size: var(--text-16);
+  gap: var(--space-8);
+}
+.meter-detail .dial-value span {
+  font-size: var(--text-64);
+}
+.meter-detail .dial-value sup {
+  font-size: var(--text-28);
+}
+.meter-detail .dial-glint {
+  box-shadow:
+    inset 1px 2px 4px white,
+    inset -3px -5px 6px #fff9,
+    inset 0 0 10px #46354766,
+    2px 4px 5px #3e30352e,
+    4px 9px 5px #251e312e;
+}
+.meter-detail .meter-plots {
+  gap: var(--space-24);
+}
+.meter-detail .plot-glass {
+  border-radius: var(--radius-24);
+  padding: var(--space-24);
+  box-shadow:
+    -6px -8px 19px #ffffffbd,
+    7px 15px 24px #37303824,
+    inset 1px 2px 3px #fff9;
+}
+.meter-detail .plot-label strong {
+  font-size: var(--text-16);
+}
+.meter-detail .plot-view,
+.meter-detail .no-measure {
+  cursor: crosshair;
+  aspect-ratio: 3;
+  height: auto;
+  margin-block: var(--space-16) 0;
+}
+.meter-detail .chart-picker {
+  height: var(--space-64);
+  box-shadow: var(--lens-edge);
+}
+.meter-detail .chart-picker button svg {
+  width: var(--control-24);
+  height: var(--control-24);
+}
+.meter-detail h2 svg {
+  color: #6543ce;
+}
+.meter-capsule {
+  padding: var(--space-8) var(--space-16);
+}
+.meter-capsule .orbit-bar {
+  min-height: var(--space-80);
+  background: linear-gradient(155deg, #373642, #13131c 60%);
+  gap: var(--space-24);
+  box-shadow:
+    0 12px 23px -5px #21193e38,
+    inset 0 2px 4px #fff3;
+}
+.meter-capsule .orbit-bar > canvas {
+  opacity: var(--glow);
+  transition: opacity 0.1s;
+}
+.meter-capsule .orbit-bar .orbit-plus {
+  color: white;
+}
+.meter-readout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  flex: 1;
+  min-width: 0;
+}
+.meter-readout > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+}
+.meter-readout small {
+  color: #cbc9de;
+}
+.meter-readout span,
+.meter-readout small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.meter-readout span {
+  font-size: var(--text-18);
+}
+.meter-readout strong {
+  font-size: var(--text-24);
+  font-weight: 550;
+  color: #faf8ff;
+}
+.meter-values summary {
+  cursor: pointer;
+  color: #5849a2;
+  font-weight: 600;
+  font-size: var(--text-13);
+  padding: var(--space-4) 0;
+}
+.meter-values .meter-table button {
+  width: 100%;
+  min-height: var(--control-default);
+  font-weight: 500;
+}
+.meter-values .meter-table button:is(:hover, [aria-pressed="true"]) {
+  background: #e8dfff;
+}
+.meter-values .meter-table button:focus-visible {
+  outline-offset: calc(-1 * var(--space-2));
+}
+@media (max-width: 760px) {
+  .meter-capsule {
+    padding-inline: 0;
+  }
+  .meter-capsule .orbit-bar {
+    min-height: var(--space-64);
+    gap: var(--space-8);
+  }
+  .meter-readout {
+    gap: var(--space-8);
+  }
+  .meter-readout span {
+    font-size: var(--text-13);
+  }
+  .meter-readout strong {
+    font-size: var(--text-16);
+  }
+}
+.meter-note {
+  font-size: var(--text-13);
+  color: #494455;
+  overflow-wrap: anywhere;
+}
+.meter-table {
+  max-height: 23dvh;
+  overflow: auto;
+  border-radius: var(--radius-16);
+  background: #fff9;
+  scrollbar-width: thin;
+}
+.meter-table > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-16);
+  font-size: var(--text-13);
+}
+.meter-table > button:nth-child(even) {
+  background: #e8e5f65e;
+}
+.meter-table span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.meter-table strong {
+  color: #5638a7;
+}
+@media (max-width: 760px) {
+  .meter-sheet {
+    padding: var(--space-16);
+    gap: var(--space-12);
+  }
+  .meter-detail h2 {
+    font-size: var(--text-18);
+  }
+  .meter-detail .meter-body {
+    grid-template-columns: 100%;
+    gap: var(--space-16);
+    padding-block: 0 var(--space-8);
+  }
+  .meter-detail .light-dial {
+    width: min(52vw, 26dvh, calc(2 * var(--space-96)));
+    justify-self: center;
+  }
+  .meter-detail .dial-value span {
+    font-size: var(--text-40);
+  }
+  .meter-detail .dial-value sup {
+    font-size: var(--text-18);
+  }
+  .meter-detail .dial-value {
+    font-size: var(--text-12);
+  }
+  .meter-detail .meter-plots {
+    gap: var(--space-12);
+  }
+  .meter-detail .plot-glass {
+    padding: var(--space-12) var(--space-16);
+  }
+  .meter-detail .plot-view,
+  .meter-detail .no-measure {
+    height: var(--space-80);
+    aspect-ratio: auto;
+    margin-top: var(--space-8);
+  }
+  .meter-detail .chart-picker {
+    height: var(--space-48);
+  }
+  .meter-table > button {
+    gap: var(--space-8);
+    padding-inline: var(--space-12);
+  }
+}
+@media (max-height: 540px) {
+  .meter-detail .light-dial {
+    width: var(--space-96);
+  }
+  .meter-detail .dial-value span {
+    font-size: var(--text-20);
+  }
+}
+@media (forced-colors: active) {
+  .light-dial,
+  .chart-picker button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+  .mini-graph :is(path, rect, circle) {
+    fill: CanvasText;
+  }
+}

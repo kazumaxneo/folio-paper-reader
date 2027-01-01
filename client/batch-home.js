@@ -1,5 +1,5 @@
 const batchHome=(()=>{
- const key='folio.batchQueue.v1',lock='folio.batchQueue.owner'
+ const key='folio.studyQueue.v1',lock='folio.batchQueue.owner'
  const stamp=()=>{
    const d=new Date()
    return d.getFullYear()+fmt(d.getMonth()+1)+fmt(d.getDate())+'-'+fmt(d.getHours())+fmt(d.getMinutes())+fmt(d.getSeconds())+'-'+crypto.randomUUID().replaceAll('-','').slice(0,12)
@@ -371,6 +371,7 @@ const batchHome=(()=>{
    '<div id="bMeter" role="progressbar" aria-label="完了した論文数" aria-valuemin="0"></div><div id="bList"></div></div>'+
    '<div id="bMessage" role="status"></div><div class="bBottom"><small id="bWhere"></small><div><button id="bFolderOpen" class="secondary" hidden>@folder-open@ 保存先を開く</button><button id="bMail" class="secondary" hidden>@mail@ まとめて自分にメール</button></div></div>'+
    '<small class="bTip">@info@ 処理中はこのタブを開いたままにしてください。停止しても、同じブラウザで続きから再開できます。</small></div>')
+   $('content').insertAdjacentHTML('afterbegin','<button class="nav" id="studyBack" onclick="home222()">@arrow-left@ 本棚・メール付きバッチに戻る</button>')
    $('readTab').onclick=()=>{if(!busy()){view='manual';imp.library()}}
    $('batchTab').onclick=()=>{if(!imp.busy()&&!imp.artBusy()&&!pending)switchView('batch');else $('impStatus').textContent='読書画面の処理を停止してから開いてください。'}
    $('bChoose').onclick=()=>$('bPDFs').click()
@@ -425,5 +426,10 @@ const batchHome=(()=>{
    paint()
  })
  addEventListener('pagehide',()=>ctrl?.abort())
- return {attach,addFiles,options,busy}
+ return {attach,addFiles,options,busy,async enqueue(files){
+  if(busy()||imp.busy()||imp.artBusy()||pending)throw Error('実行中の処理を終了してください。')
+  if(!modal.open||!$('bArea'))await imp.library()
+  await addFiles(files)
+  return state.jobs.map(j=>j.sha)
+ }}
 })()

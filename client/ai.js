@@ -141,6 +141,7 @@ if(!compareId){historyText+='\n質問 '+q+'\n回答 '+answer;teacher.answered(co
 if(unitWarning(request.picked,answer))addText('note','単位を確認してください。選択部分と回答で「株」と「種」の表記が異なります。');let foot=addText('sources','')
 foot.innerHTML='参照候補 '+pages.map(n=>cite(n)).join(' ')+'<button class="keep">@bookmark@ メモに保存</button>'
 const sel=request.picked,idx=request.anchor
+folioTransfer.remember({sel,q,answer,pages,idx,model:answeredBy})
 foot.lastChild.onclick=function(){if(this.disabled)return;notes.unshift({sel,q,answer,pages,idx,model:answeredBy});store('notes.'+idKey(),notes);this.textContent='保存済み';this.disabled=true;inlineNotes()}
 const alternatives=installedModels.filter(id=>id!==used&&!translationOnly(id))
 if(alternatives.length){

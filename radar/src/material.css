@@ -1,0 +1,404 @@
+/* Polished clear rims around a coloured core, with a single upper reflection. */
+.glass-slide,
+.pop-orb,
+.orbit-bar :is(.orbit-plus, .liquid-run) {
+  isolation: isolate;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(142deg, #ffffffab, #ffffff24 60%, #fffa);
+  box-shadow: var(--lens-edge);
+}
+.orbit-bar :is(.orbit-plus, .liquid-run),
+.pop-orb {
+  position: relative;
+}
+.glass-slide::before,
+.pop-orb::before,
+.orbit-bar :is(.orbit-plus, .liquid-run)::before,
+.glass-slide::after,
+.pop-orb::after,
+.orbit-bar :is(.orbit-plus, .liquid-run)::after {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--core, var(--violet));
+  box-shadow:
+    inset 1px -2px 5px #fff4,
+    0 2px 5px #1c173e30;
+  z-index: -1;
+}
+.glass-slide::before {
+  box-shadow:
+    inset 1px -2px 4px #fff5,
+    0 2px 7px #6234d94a;
+}
+.studio-lens::before {
+  inset: 10% min(9%, var(--space-12));
+}
+.glass-slide::after,
+.pop-orb::after,
+.orbit-bar :is(.orbit-plus, .liquid-run)::after {
+  inset: 3% 8% 45%;
+  background: var(--lens-light);
+  border-radius: 75% 75% 50% 50% / 100% 100% 60% 60%;
+  box-shadow: none;
+}
+.studio-lens::after {
+  inset: 3% 7% 52%;
+}
+.orbit-options {
+  position: absolute;
+  left: 0;
+  top: calc(100% + var(--space-8));
+  z-index: 15;
+  display: grid;
+  grid-template-columns: repeat(var(--tools), minmax(0, 1fr));
+  gap: var(--space-4);
+  width: min(100%, calc(var(--tools) * var(--space-96) + var(--space-16)));
+  padding: var(--space-12) var(--space-8) var(--space-16);
+  border-radius: var(--radius-24);
+  background: linear-gradient(145deg, #ffffffe8, #f5f3ffca);
+  box-shadow:
+    inset 1px 2px 3px white,
+    inset -1px -2px 3px #fffc,
+    0 14px 36px #27203e38;
+  -webkit-backdrop-filter: blur(19px) saturate(132%);
+  backdrop-filter: blur(19px) saturate(132%);
+  transform-origin: var(--space-32) 0;
+}
+.orbit-options button {
+  --angle: var(--space-12);
+  color: #363247;
+  flex-direction: column;
+  align-self: start;
+  gap: var(--space-8);
+  min-width: 0;
+  font-size: var(--text-12);
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.35;
+  padding-top: var(--angle);
+  animation: popTool 0.46s var(--quick-glass) both;
+  border-radius: var(--radius-16);
+}
+.orbit-options button:is(:first-child, :last-child) {
+  --angle: 0;
+}
+.orbit-options button:nth-child(2) {
+  animation-delay: 0.035s;
+}
+.orbit-options button:nth-child(3) {
+  animation-delay: 0.07s;
+}
+.orbit-options button:nth-child(4) {
+  animation-delay: 0.105s;
+}
+@keyframes popTool {
+  from {
+    opacity: 0;
+    transform: translate(-18%, -30%) scale(0.38);
+  }
+}
+.pop-orb {
+  display: grid;
+  place-items: center;
+  color: white;
+  width: var(--control-56);
+  aspect-ratio: 1;
+  transition: transform 0.4s var(--quick-glass);
+}
+.pop-orb.open {
+  --core: linear-gradient(145deg, #28c4b5, #008482);
+}
+.pop-orb.config,
+.pop-orb.extra {
+  --core: linear-gradient(145deg, #ff9d3a, #e35032);
+}
+.pop-orb.input {
+  --core: linear-gradient(145deg, #5594ff, #4946d4);
+}
+.pop-orb.graph {
+  --core: linear-gradient(145deg, #ce59ec, #a124bb);
+}
+.pop-orb svg {
+  filter: drop-shadow(0 1px 1px #29184b38);
+}
+.orbit-options button:enabled:hover .pop-orb {
+  transform: scale(1.09) translateY(-3px);
+}
+.orbit-options button:enabled:active .pop-orb {
+  transform: scale(0.92);
+}
+@media (max-width: 420px) {
+  .pop-orb {
+    width: var(--control-48);
+  }
+}
+
+/* Window switcher, primary and secondary actions, and figure dialogs. */
+.desk-tabs {
+  box-shadow: inset 0 -1px 1px #fff9;
+}
+.desk-tabs > i {
+  background: linear-gradient(145deg, #fffe, #fafaff8a 70%, #fff);
+  box-shadow:
+    inset 0 1px 2px white,
+    inset 0 -2px 3px #706d9f24,
+    0 2px 5px #4135571f,
+    0 5px 10px -5px #3827511c;
+}
+.desk-tabs > button[aria-selected="true"],
+.desk-tabs > button[aria-selected="true"] svg {
+  color: #532abf;
+}
+.desk-tabs > button[aria-selected="true"] {
+  font-weight: 700;
+}
+.desk-tabs > button:hover {
+  color: #4b3885;
+}
+.shell header :is(.homeLink, .icon),
+.shell :is(.btn, .primary),
+.visualveil :is(.btn, .primary, .icon),
+.showcase :is(.btn, .primary, .icon),
+.frontTitle .btn,
+.gate-form .primary {
+  border-radius: var(--radius-pill);
+  transition:
+    box-shadow 0.24s,
+    color 0.2s,
+    filter 0.22s,
+    transform 0.32s var(--quick-glass);
+}
+.shell header :is(.homeLink, .icon),
+.shell .btn:not(.visualize),
+.visualveil :is(.btn, .icon),
+.showcase :is(.btn, .icon),
+.frontTitle .btn {
+  color: #404455;
+  border-color: transparent;
+  background: var(--pearl);
+  box-shadow: var(--soft-lift);
+}
+.shell header :is(.homeLink, .icon):enabled:hover,
+.shell .btn:not(.visualize):is(:enabled, a):hover,
+.shell .homeLink:hover,
+.visualveil .btn:enabled:hover {
+  background: var(--pearl);
+  box-shadow: var(--lens-edge);
+  border-color: transparent;
+  color: var(--a);
+}
+.shell .btn.visualize,
+.shell .primary,
+.visualveil .primary,
+.showcase .primary,
+.gate-form .primary {
+  --pigment: var(--a, #5443ca);
+  background:
+    radial-gradient(ellipse at 40% -40%, #fff7, transparent 59%),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--pigment), white 9%),
+      var(--pigment) 56%,
+      color-mix(in srgb, var(--pigment), black 14%)
+    );
+  border: 1px solid #fff3;
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffffe0,
+    inset 0 -1px 2px #ffffff4f,
+    0 1px 3px #302a441a,
+    0 6px 12px -5px color-mix(in srgb, var(--pigment), transparent 68%);
+  text-shadow: 0 1px 1px #15103844;
+}
+.shell .btn.visualize {
+  --pigment: #302d47;
+}
+.shell .btn.visualize svg {
+  color: #d5ccff;
+}
+.shell .btn.visualize:enabled:hover,
+.shell .primary:enabled:hover,
+.visualveil .primary:enabled:hover {
+  background-color: var(--pigment);
+  color: white;
+  filter: brightness(1.1);
+}
+@media (hover: hover) {
+  :is(.shell, .visualveil, .showcase, .labdesk)
+    :is(.btn, .primary, .homeLink, .icon):is(a, :enabled):hover {
+    transform: translateY(-1px);
+  }
+  .shell :is(.typelist, .palettes, .suggest) button:hover {
+    transform: translateY(-1px);
+  }
+}
+:is(.shell, .visualveil, .showcase, .labdesk)
+  :is(.btn, .primary, .homeLink, .icon):is(a, :enabled):active,
+.shell :is(.typelist, .palettes, .suggest) button:enabled:active {
+  transform: scale(0.96, 0.95);
+  transition-duration: 0.09s;
+}
+.shell :is(.typelist, .palettes, .suggest) button,
+.shell .finding,
+.shell .passage,
+.shell .entry,
+.shell .nav,
+.shell .record,
+.shell .rd-doc {
+  transition:
+    box-shadow 0.22s,
+    background-color 0.18s,
+    color 0.18s,
+    transform 0.3s var(--quick-glass);
+}
+.shell .dropdown,
+.shell .modal {
+  border: 0;
+  background: linear-gradient(140deg, #fffe, #f4f4fced);
+  box-shadow:
+    0 14px 46px #211b452a,
+    inset 1px 2px 2px white,
+    inset 0 -1px 3px #fffe;
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+  backdrop-filter: blur(24px) saturate(125%);
+}
+.shell .modal {
+  border-radius: var(--radius-24);
+}
+.shell .dropdown :is(button, a):hover {
+  background: white;
+  color: #5731b0;
+  box-shadow: var(--soft-lift);
+}
+.shell .menu > button[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.shell .menu > button svg:last-child {
+  transition: transform 0.28s var(--quick-glass);
+}
+.shell .action .icon {
+  border-radius: 50%;
+}
+.shell main .center .answer:not(.error),
+.shell main .inspector .answer:not(.error),
+.shell main .rd-focus {
+  background: var(--frost);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-16);
+  box-shadow: var(--soft-lift);
+}
+.shell main .inspector .question {
+  background: linear-gradient(150deg, #e5dffa, #dbdcf4);
+  box-shadow:
+    inset 0 1px 1px white,
+    0 4px 12px #3424620d;
+}
+.shell main .inspector .chathead {
+  padding-block: var(--space-16) var(--space-8);
+}
+.shell main .inspector .chatlog {
+  padding-top: var(--space-8);
+}
+.shell main .center .pill:not(.error) {
+  border-radius: var(--radius-12);
+}
+.shell main .center .evarray > div {
+  border-color: transparent;
+  border-radius: var(--radius-12);
+}
+.shell main .center .evarray > div.lit {
+  background: linear-gradient(132deg, #f1fbf9, #dbf0ef);
+  box-shadow: var(--soft-lift);
+}
+.shell main .center :is(.evrow, .rawrow) {
+  padding-block: var(--space-12);
+}
+.shell main .center .entry .points {
+  border-radius: var(--radius-pill);
+}
+.shell
+  main
+  :is(.sidebar, .paperleft, .sideprotein)
+  :is(.rd-doc, .nav, .record, .typelist button, .palettes button) {
+  border-radius: var(--radius-12);
+}
+.shell main :is(.typelist, .palettes) button:not(.on) {
+  background: var(--frost);
+  box-shadow:
+    0 2px 5px #1a415810,
+    inset 1px 1px 1px white;
+}
+.shell main input[type="range"] {
+  inline-size: 100%;
+  accent-color: #7751d6;
+}
+.shell main .inspector .finding {
+  background: linear-gradient(154deg, #fff, #ffffff80);
+}
+.shell main .inspector .finding:enabled:not([aria-disabled="true"]):hover {
+  background: white;
+  box-shadow: var(--lens-edge);
+}
+.shell main .center .rd-editor {
+  background: linear-gradient(130deg, #f3f7f8, #efeff9);
+}
+.visualveil .visualhead,
+.visualveil .proofbar {
+  background: linear-gradient(130deg, #fbfbfd, #f1f0f8);
+  border: 0;
+}
+.visualveil .visualside {
+  background: var(--pane-right);
+}
+.visualveil .proof {
+  background: var(--pane-left);
+}
+.visualveil .proofsave {
+  border: 0;
+}
+.visualveil .visualtabs {
+  border-radius: var(--radius-pill);
+  background: var(--pearl);
+  box-shadow: var(--soft-lift);
+}
+.visualveil .visualtabs::before {
+  background: var(--violet);
+  box-shadow:
+    inset 0 1px 4px #ffffff99,
+    inset 0 -2px 4px #fff5,
+    0 3px 6px #321f7352;
+  border-radius: inherit;
+}
+.visualveil .visualtabs button {
+  border-radius: var(--radius-pill);
+  color: #54526b;
+}
+.visualveil .visualtabs [aria-pressed="true"] {
+  color: white;
+  text-shadow: 0 1px 1px #3f189c;
+}
+.visualveil :is(.editions, .proof-arts) button {
+  background: var(--frost);
+  border-color: transparent;
+  border-radius: var(--radius-12);
+  box-shadow: var(--soft-lift);
+}
+.visualveil :is(.editions, .proof-arts) button[aria-pressed="true"] {
+  background: white;
+  box-shadow:
+    var(--soft-lift),
+    inset 0 0 0 2px #7854d0;
+}
+@media (forced-colors: active) {
+  .glass-slide::before,
+  .glass-slide::after {
+    display: none;
+  }
+  .orbit-bar :is(.orbit-plus, .liquid-run),
+  .chart-picker [aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+}

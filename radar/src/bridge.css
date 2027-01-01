@@ -1,0 +1,14 @@
+.radar-brand,.radar-switch,.radar-bar,.radar-read{display:flex;align-items:center;gap:var(--space-8)}
+.radar-brand{font-size:var(--text-20);white-space:nowrap;letter-spacing:-.04em}
+.radar-brand svg{color:var(--a)}
+.radar-switch select{max-width:var(--space-96);font-size:var(--text-13);border-radius:var(--radius-12)}
+.radar-read{margin:var(--space-12) var(--space-16);flex-wrap:wrap}
+.radar-read button{flex:1 0 auto;font-size:var(--text-13)}
+.radar-read small{flex-basis:100%}
+.radar-reader:not([hidden]){display:flex;flex-direction:column;height:100dvh;background:#f7f8fc}
+.radar-bar{padding:var(--space-8) var(--space-16);border-bottom:1px solid #dfe4ef;--a:#5954dc}
+.radar-bar strong{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:var(--text-14)}
+.radar-reader iframe{border:0;width:100%;min-height:0;flex:1}
+@media(max-width:1350px){.radar-switch button span,header .local{display:none}}
+@media(max-width:1050px){.paper header{flex-wrap:wrap;height:auto}.radar-brand{font-size:var(--text-16)}}
+@media(max-width:640px){.radar-bar{padding:var(--space-4)}.radar-bar strong{font-size:0}.radar-switch .btn{padding:var(--space-8)}}
