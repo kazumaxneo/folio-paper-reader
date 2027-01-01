@@ -105,8 +105,8 @@ export function Section({group:g,entry,select,checked}){
  </div>
 }
 
-export function Folders({d,ids,change,close,jump}){
- const [name,input]=useState(''),[id,edit]=useState(''),[working,set]=useState(false),[error,warn]=useState('')
+export function Folders({d,ids,change,close,jump,item}){
+ const [name,input]=useState(item?.name||''),[id,edit]=useState(item?.id||''),[working,set]=useState(false),[error,warn]=useState('')
  async function run(action,group){
   set(true);warn('')
   try{

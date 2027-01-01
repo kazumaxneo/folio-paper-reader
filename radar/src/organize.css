@@ -1,0 +1,13 @@
+.field-filters{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:3px 0 9px}
+.paper .feed .field-filters :is(select,input,button){font-size:12px;min-width:0;min-height:30px;height:30px;border:1px solid #ccdce1;background:#ffffffb0;color:#234b54;border-radius:8px;padding:3px 6px}
+.paper .feed .field-filters input{flex:1 1 80px;width:80px}
+.paper .feed .field-filters input:last-of-type{flex-grow:1.6}
+.paper .feed .field-filters button{cursor:pointer}
+.folio-actions{position:fixed;z-index:99999;display:grid;padding:5px;background:#fff;color:#213f48;border-radius:13px;border:1px solid #ccdbe2;box-shadow:0 9px 34px #14293636;width:238px;max-height:min(346px,95vh);overflow:auto;font-size:13px}
+.folio-actions strong{padding:7px 10px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#59737b}
+.folio-actions button{display:block;padding:8px 10px;text-align:left;border-radius:7px;background:none;border:0;color:inherit}
+.folio-actions button:is(:hover,:focus-visible){background:#e5f3f3;outline:none}
+.ref-lists details summary{cursor:pointer;padding:5px;color:#315a63;font-size:12px;font-weight:600}
+.ref-lists details .ref-item{margin-left:8px}
+.ref-shelf .ref-open span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper .entry:focus-visible{outline:2px solid #16807f;outline-offset:-2px}

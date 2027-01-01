@@ -44,6 +44,17 @@ def edit(d, body):
                 if uid not in d['seen']: d['seen'].append(uid)
             if dates: d['readingLog'][uid]=dates
             else: d['readingLog'].pop(uid,None)
+    elif op=='metadata':
+        data=body['values']
+        if len(ids)!=1 or not isinstance(data,dict) or not set(data)<={'authors','pubYear','title','journal','abstract'}:
+            raise ValueError('文献情報が不正です。')
+        values={k:str(v).strip() for k,v in data.items()}
+        year=values.get('pubYear')
+        if year and (len(year)!=4 or not year.isascii() or not year.isdigit()):
+            raise ValueError('出版年は西暦4桁で入力してください。')
+        if not values.get('title','ok') or any(len(v)>50000 for v in values.values()):
+            raise ValueError('タイトルと入力内容を確認してください。')
+        d.setdefault('fieldEdits',{}).setdefault(ids[0],{}).update(values)
     elif op=='goal':
         n=int(body['value'])
         if not 1<=n<=999: raise ValueError('目標は1〜999本です。')
@@ -53,16 +64,28 @@ def edit(d, body):
         label='リスト' if op=='manuscript' else 'カテゴリー'
         name=str(body.get('name','')).strip()
         action=body['action']
+        year=str(body.get('year','')).strip()
+        if year and (len(year)!=4 or not year.isascii() or not year.isdigit()):
+            raise ValueError('年度は西暦4桁で入力してください。')
         if action in ('new','rename'):
             if not 1<=len(name)<=40: raise ValueError(label+'名は1〜40文字です。')
             if any(c['name'].casefold()==name.casefold() and (action=='new' or c['id']!=body.get('id')) for c in groups):
                 raise ValueError('同名の'+label+'があります。')
         if action=='new':
-            groups.append(dict(id=uuid.uuid4().hex, name=name, ids=ids))
+            groups.append(dict(id=uuid.uuid4().hex, name=name, ids=ids, year=year))
         else:
             group=next((c for c in groups if c['id']==body['id']),None)
             if not group: raise ValueError(label+'が見つかりません。')
-            if action=='rename': group['name']=name
+            if action=='rename':
+                group['name']=name
+                if 'year' in body: group['year']=year
+            elif action=='move':
+                target=next((g for g in groups if g['id']==body.get('target')),None)
+                if not target or target is group or not set(ids)<=set(group['ids']):
+                    raise ValueError('移動先または登録状況を確認してください。')
+                target['ids']=list(dict.fromkeys(target['ids']+ids))
+                excluded=set(ids)
+                group['ids']=[i for i in group['ids'] if i not in excluded]
             elif action=='delete': groups.remove(group)
             elif action=='add': group['ids']=list(dict.fromkeys(group['ids']+ids))
             elif action=='remove':

@@ -45,6 +45,10 @@ def _load():
 
 
 def store(d):
+    # Retain local corrections even when a refresh replaces the Europe PMC record.
+    overrides=d.get('fieldEdits',{})
+    for paper in d['papers']:
+        paper.update(overrides.get(paper['uid'],{}))
     tmp = FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(d, ensure_ascii=False), "utf-8")
     os.replace(tmp, FILE)

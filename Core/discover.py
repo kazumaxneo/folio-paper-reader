@@ -213,7 +213,7 @@ def action(body):
     if op=='stop':
         STOP.set()
         return pulse()
-    if op in ('collection','manuscript','reading','goal','preferences'):
+    if op in ('collection','manuscript','metadata','reading','goal','preferences'):
         with papers.LOCK:
             if op=='preferences' and GATE.locked(): raise ValueError('取得中です。停止後に設定を変更できます。')
             return library.edit(papers.load(),body)

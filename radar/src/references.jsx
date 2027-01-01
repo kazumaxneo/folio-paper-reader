@@ -5,8 +5,8 @@ import {citation} from './citations.mjs'
 import {Lens} from './lens'
 
 // Lists store only library IDs. A manuscript never owns the PDF or its reading data.
-export async function changeList(change, action, item, ids=[], name=''){
- const result=await change('manuscript',{action,id:item?.id,ids,name})
+export async function changeList(change, action, item, ids=[], name='',year){
+ const result=await change('manuscript',{action,id:item?.id,ids,name,year})
  if(!result)return null
  try{localStorage.setItem('radar:manuscripts',String(Date.now()))}catch{}
  if(action==='add'||action==='new'){
@@ -18,7 +18,7 @@ export async function changeList(change, action, item, ids=[], name=''){
  return result
 }
 
-export function ReferenceShelf({lists,active,jump,display,dragging,change}){
+export function ReferenceShelf({lists,active,jump,display,dragging,change,context}){
  const area=useRef(),prev=useRef(lists.length)
  useLayoutEffect(()=>{
   const el=area.current
@@ -50,17 +50,21 @@ export function ReferenceShelf({lists,active,jump,display,dragging,change}){
  }
  return <section className="ref-shelf" aria-label="原稿別の参考文献">
   <div className="row between">
-   <h4>参考文献リスト</h4>
+   <h4>原稿別の参考文献</h4>
    <button className="icon" title="参考文献リストを作成" aria-label="参考文献リストを作成" onClick={()=>create()} {...drop()}><Plus size={17}/></button>
   </div>
   {lists.length?<div className="ref-lists scroll" ref={area}>
    <Lens target=".ref-item.current"/>
-   {lists.map(m=><div key={m.id} className={'ref-item'+(active===m.id?' current':'')} {...drop(m)}>
-    <button className="ref-open" title={m.name+' に論文をドロップして追加'} aria-current={active===m.id?'true':undefined} onClick={()=>jump('manuscript',m.id)}>
+   {[...new Set(lists.map(m=>m.year||''))].sort().reverse().map(y=><details key={y} open>
+    <summary>{y?y+'年':'年度未設定'}</summary>
+    {lists.filter(m=>(m.year||'')===y).map(m=><div key={m.id} onContextMenu={e=>context(e,m,'manuscript')} className={'ref-item'+(active===m.id?' current':'')} {...drop(m)}>
+    <button className="ref-open" onDoubleClick={()=>display({type:'reference',item:m,ids:[]})}
+     onKeyDown={e=>{if(['Delete','Backspace'].includes(e.key)){e.preventDefault();display({type:'reference',item:m,ids:[],remove:true})}}} title={m.name+' に論文をドロップして追加'} aria-current={active===m.id?'true':undefined} onClick={()=>jump('manuscript',m.id)}>
      <FileText size={15}/><span className="grow cut">{m.name}</span><small>{m.ids.length}</small>
     </button>
     <button className="icon" aria-label={m.name+' を編集'} title="名前を変更・リストを削除" onClick={()=>display({type:'reference',item:m,ids:[]})}><MoreHorizontal size={16}/></button>
    </div>)}
+   </details>)}
   </div>:<button className="ref-empty" onClick={()=>create()} {...drop()}>
    <ListPlus size={17}/>論文をドロップして作成
   </button>}
@@ -75,8 +79,9 @@ function nextName(lists){
 }
 export function ReferenceDialog({panel,lists,change,close,deleted}){
  const {item,ids,pick}=panel
+ const [year,setYear]=useState(item?item.year||'':String(new Date().getFullYear()))
  const [name,input]=useState(()=>item?.name||nextName(lists))
- const [busy,working]=useState(false),[warning,warn]=useState(''),[confirm,ask]=useState(false)
+ const [busy,working]=useState(false),[warning,warn]=useState(''),[confirm,ask]=useState(!!panel.remove)
  const title=item?'リストを編集':pick&&lists.length?'参考文献に追加':'参考文献リストを作成'
  async function apply(action,group=item){
   const value=name.trim()
@@ -84,7 +89,7 @@ export function ReferenceDialog({panel,lists,change,close,deleted}){
   if(['new','rename'].includes(action)&&(!value||lists.some(g=>g.id!==item?.id&&g.name.toLowerCase()===value.toLowerCase())))return warn('重複しないリスト名を入力してください。')
   working(true)
   try{
-   const ok=await changeList(change,action,group,ids,value)
+   const ok=await changeList(change,action,group,ids,value,['new','rename'].includes(action)?year:undefined)
    if(!ok)return warn('保存できませんでした。リスト名と文献を確認してください。')
    if(action==='delete')deleted(item.id)
    close()
@@ -105,6 +110,9 @@ export function ReferenceDialog({panel,lists,change,close,deleted}){
     <label>{item?'リスト名':'新しいリスト名'}
      <input aria-label="リスト名" value={name} maxLength={40} autoFocus onFocus={e=>e.target.select()} onChange={e=>{warn('');input(e.target.value)}}/>
     </label>
+    <label>原稿の年度（任意）
+      <input aria-label="原稿の年度" value={year} placeholder="例 2025" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} onChange={e=>setYear(e.target.value)}/>
+    </label>
     <div className="row between">
      {item?<button type="button" className="btn ref-remove" disabled={busy} onClick={()=>ask(true)}><Trash2 size={15}/>削除</button>:<span/>}
      <button disabled={busy||!name.trim()} className="primary">{item?'名前を保存':ids.length?'作成して追加':'作成'}</button>
@@ -124,7 +132,7 @@ export function ListActions({list,items}){
   }catch(e){fail(e)}
  }
  return <div className="ref-actions row wrap">
-  <span className="grow">参考文献 全{items.length}件・登録順</span>
+  <span className="grow">原稿全体 {items.length}件・登録順で出力</span>
   <button disabled={!items.length} onClick={()=>output(false)}><Copy size={14}/>全件コピー</button>
   <button disabled={!items.length} onClick={()=>output(true)}><Download size={14}/>TXT保存</button>
  </div>

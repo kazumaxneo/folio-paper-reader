@@ -1,3 +1,5 @@
+import {matches,years} from './catalog.mjs'
+import {Filters,EditRecord,Actions,download,menuAt} from './organize'
 import {ReadPaper} from "./readers";
 import {bookId} from './books'
 import {FolioBadges} from './folio-badges'
@@ -398,16 +400,18 @@ function Detail({ p, d, patch, rate, working }) {
 }
 export default function Paper() {
   const { track } = useActivity();
+  const saved=useMemo(()=>{try{return JSON.parse(localStorage.getItem('folio:library32'))||{}}catch{return {}}},[])
+  const [fields,filter]=useState(saved.fields||{}),[menu,setMenu]=useState(null)
   const [d, set] = useState(),
-    [view, choose] = useState("all"),
-    [topic, pick] = useState(""),
-    [q, search] = useState(""),
-    [sort, order] = useState("rel"),
-    [id, open] = useState(""),
+    [view, choose] = useState(saved.view??"all"),
+    [topic, pick] = useState(saved.topic??""),
+    [q, search] = useState(saved.q??""),
+    [sort, order] = useState(saved.sort??"rel"),
+    [id, open] = useState(saved.id??""),
     [busy, doing] = useState(false),
     [settings, edit] = useState(false),
-    [page, go] = useState(0),
-    [oa, toggle] = useState(false),
+    [page, go] = useState(saved.page??0),
+    [oa, toggle] = useState(saved.oa??false),
     [err, error] = useState(""),
     [working, rating] = useState("");
   const shelf=useShelf(d,set)
@@ -420,18 +424,18 @@ export default function Paper() {
    const ids=dragging.current;dragging.current=null
    if(await shelf.change('collection',{action:'add',id:g.id,ids}))notice('「'+g.name+'」に整理しました。')
   }
-  const [folder,selectFolder]=useState(''),[panel,display]=useState(null),[chosen,select]=useState([])
-  const [period,month]=useState(''),[layout,arrange]=useState(localStorage.getItem('radar:layout')||'list')
-  const [only,limit]=useState('any')
+  const [folder,selectFolder]=useState(saved.folder??''),[panel,display]=useState(null),[chosen,select]=useState([])
+  const [period,month]=useState(saved.period??''),[layout,arrange]=useState(saved.layout||localStorage.getItem('radar:layout')||'list')
+  const [only,limit]=useState(saved.only??'any')
   const [thin,weight]=useState(localStorage.getItem('radar:weight')||'light')
   function jump(target,param=''){
-    navigate('feed');choose(target==='theme'?'all':target)
+    filter({});navigate('feed');choose(target==='theme'?'all':target)
     selectFolder((target==='folder'||target==='manuscript')?param:'');pick(target==='theme'?param:'')
     month(target==='read'&&param!==shelf.month?param:'');search('');toggle(false);limit('any');go(0);open('')
     if(target==='digest')order('digest')
     else if(target==='manuscript')order('reference')
     else if(sort==='digest'||sort==='reference')order('rel')
-    if(target!=='all'&&layout!=='list')arrange('list')
+    if(target!=='all'&&!['list','year'].includes(layout))arrange('list')
   }
   const lastTry = useRef(0),
     list = useRef();
@@ -580,7 +584,7 @@ export default function Paper() {
   const rows = groups[view]
     .filter(
       (p) =>
-        (!oa || p.oa) &&
+        matches(p,fields) && (!oa || p.oa) &&
         (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='active'&&p.work.live)||(only==='pending'&&p.work.waiting)||(only==='partial'&&p.work.partial)||(only==='complete'&&p.work.finished)||(only==='readyText'&&p.work.tx.style==='done')||(only==='readyArt'&&p.work.pic.style==='done')||(only==='unfiled'&&!categories(p).length)) &&
         (!topic || p.topics.includes(topic)) &&
         [p.title, p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name)]
@@ -590,7 +594,7 @@ export default function Paper() {
     )
     .sort(
       (a, b) =>
-        (sort==="reference"?refIndex.get(a.uid)-refIndex.get(b.uid):sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
+        (sort==='abc'?a.title.localeCompare(b.title,'en',{sensitivity:'base',numeric:true}):sort==='old'?a.date.localeCompare(b.date):sort==="reference"?refIndex.get(a.uid)-refIndex.get(b.uid):sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
           ? (d.ratings?.[b.uid]?.score ?? -1) -
             (d.ratings?.[a.uid]?.score ?? -1)
           : sort === "rel"
@@ -600,19 +604,26 @@ export default function Paper() {
         a.title.localeCompare(b.title),
     );
   const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
-  const sections=layout==='list'?null:makeSections(rows,layout==='theme'?themes:manual)
+  const sections=layout==='list'?null:layout==='year'?years(rows,sort==='old'):makeSections(rows,layout==='theme'?themes:manual)
   const shown=sections?rows:rows.slice(start*PAGE_SIZE,(start+1)*PAGE_SIZE)
   const p =
     (view === "unread" && id && live.find((item) => item.uid === id)) ||
     shown.find((p) => p.uid === id) ||
     shown[0];
+  const mounted=useRef(false)
+  useEffect(()=>{
+    if(!d)return
+    if((view==='manuscript'&&!manuscript)||(view==='folder'&&!current)||(topic&&!themes.some(g=>g.name===topic))){jump('all');return}
+    localStorage.setItem('folio:library32',JSON.stringify({view,folder,topic,q,fields,sort,oa,layout,only,id,page,period}))
+  },[d,view,folder,topic,q,fields,sort,oa,layout,only,id,page,period])
   useEffect(() => {
+    if(!mounted.current){mounted.current=true;return}
     go(0);
     open("");
-  }, [topic, view, q, sort, oa, folder, period, layout, only]);
+  }, [topic, view, q, sort, oa, folder, period, layout, only, fields]);
   useEffect(() => {
     list.current?.scrollTo(0, 0);
-  }, [start, topic, view, q, sort, oa, folder, period, layout, only]);
+  }, [start, topic, view, q, sort, oa, folder, period, layout, only, fields]);
   function output() {
     csv(
       "PaperRadar.csv",
@@ -640,25 +651,46 @@ export default function Paper() {
       })),
     );
   }
-  function ris() {
-    save(
-      "PaperRadar.ris",
-      rows
-        .map((p) =>
-          [
-            "TY  - JOUR",
-            "TI  - " + p.title,
-            ...p.authors.split(", ").map((a) => "AU  - " + a),
-            "JO  - " + p.journal,
-            "PY  - " + (p.pubYear||p.date.slice(0, 4)),
-            "DO  - " + p.doi,
-            "UR  - " + p.url,
-            "AB  - " + p.abstract,
-            "ER  - ",
-          ].join("\r\n"),
-        )
-        .join("\r\n\r\n"),
-    );
+  function groupContext(e,g,op){
+   const isList=op==='manuscript'
+   const items=g.ids.map(uid=>byUid.get(uid)).filter(Boolean)
+   const editGroup=()=>display({type:isList?'reference':'folders',item:g,ids:[]})
+   setMenu(menuAt(e,{title:g.name,actions:[
+    ['名前を変更・編集',editGroup],
+    ['RIS で書き出し',()=>download(items,g.name)],
+    ['BibTeX で書き出し',()=>download(items,g.name,'bib')],
+    ['削除…',async()=>{
+     if(isList)return display({type:'reference',ids:[],item:g,remove:true})
+     if(confirm('「'+g.name+'」を削除しますか？ 文献は残ります。')&&await shelf.change(op,{action:'delete',id:g.id})&&folder===g.id)jump('all')
+    }]
+   ]}))
+  }
+  const activeGroup=manuscript||current
+  const op=manuscript?'manuscript':'collection'
+  function targetIds(a){
+   return picked.has(a.uid)?rows.filter(r=>picked.has(r.uid)).map(r=>r.uid):[a.uid]
+  }
+  async function transfer(ids,to){
+    if(!activeGroup)return
+    if(!to&&!confirm('「'+activeGroup.name+'」から'+ids.length+'件を外しますか？ 元の文献・PDFは残ります。'))return
+    if(await shelf.change(op,{action:to?'move':'remove',id:activeGroup.id,target:to?.id,ids})){
+     clear(ids);open('')
+     localStorage.setItem('radar:manuscripts',String(Date.now()))
+     notice(to?'「'+to.name+'」に移動しました。':'登録を外しました。')
+    }
+  }
+  function paperMenu(e,a){
+    const ids=targetIds(a),items=ids.map(uid=>byUid.get(uid))
+    const dest=(manuscript?lists:manual).filter(g=>g.id!==activeGroup?.id)
+    setMenu(menuAt(e,{title:ids.length>1?ids.length+' 件の文献':a.title,actions:[
+     ids.length===1&&['文献情報を編集…',()=>display({type:'record',item:a})],
+     ['原稿に追加…',()=>addReferences(ids)],
+     ['カテゴリーを編集…',()=>display({type:'folders',ids})],
+     ['RIS で書き出し',()=>download(items,'Folio')],
+     ['BibTeX で書き出し',()=>download(items,'Folio','bib')],
+     activeGroup&&['この登録を外す…',()=>transfer(ids)],
+     activeGroup&&dest.length>0&&['移動先を選択 ›',()=>setMenu({x:e.clientX,y:e.clientY,title:'移動先',actions:dest.map(g=>[g.name,()=>transfer(ids,g)])})]
+    ]}))
   }
   function entry(a){
    const first=(a.authors||'').split(/[,;，；]/)[0].trim().replace(/\.$/,'')||'著者不明'
@@ -669,10 +701,12 @@ export default function Paper() {
    return (<article
                   tabIndex={0}
                   draggable="true"
+                  onContextMenu={e=>paperMenu(e,a)}
                   onDragStart={e=>{dragging.current=picked.has(a.uid)?chosen:[a.uid];dragPaper(e,a)}}
                   onDragEnd={()=>{dragging.current=null;document.querySelectorAll('.file-hover').forEach(b=>b.classList.remove('file-hover'))}}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && e.target === e.currentTarget) e.currentTarget.click();
+                    if(activeGroup&&['Delete','Backspace'].includes(e.key)&&e.target===e.currentTarget){e.preventDefault();transfer(targetIds(a))}
+                    if (e.key === "Enter"  && e.target === e.currentTarget) e.currentTarget.click();
                   }}
                   className={"entry panel " + (selected ? "selected" : "")+(picked.has(a.uid)?" ticked":"")}
                   key={a.uid}
@@ -803,7 +837,7 @@ export default function Paper() {
             ))}
             <hr className="rule" />
             <div className="row between"><h4>カテゴリー</h4><button className="icon" title="カテゴリー管理" onClick={()=>display({type:'folders',ids:chosen})}><Plus/></button></div>
-            {manual.map(g=><button key={g.id} className={'nav '+(g.id===folder?'on':'')} title="ここに論文をドロップして分類" onDragOver={e=>{if(dragging.current){e.preventDefault();e.dataTransfer.dropEffect="copy";e.currentTarget.classList.add("file-hover")}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove("file-hover")}} onDrop={e=>fileInto(e,g)} onClick={()=>jump('folder',g.id)}>
+            {manual.map(g=><button key={g.id} onKeyDown={async e=>{if(['Delete','Backspace'].includes(e.key)){e.preventDefault();if(confirm('「'+g.name+'」を削除しますか？ 文献は残ります。')&&await shelf.change('collection',{action:'delete',id:g.id})&&folder===g.id)jump('all')}}} onDoubleClick={()=>display({type:'folders',item:g,ids:[]})} onContextMenu={e=>groupContext(e,g,'collection')} className={'nav '+(g.id===folder?'on':'')} title="ここに論文をドロップして分類" onDragOver={e=>{if(dragging.current){e.preventDefault();e.dataTransfer.dropEffect="copy";e.currentTarget.classList.add("file-hover")}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove("file-hover")}} onDrop={e=>fileInto(e,g)} onClick={()=>jump('folder',g.id)}>
               <i className="dot" style={{background:g.color}}/><span className="grow cut">{g.name}</span><small>{g.ids.length}</small>
             </button>)}
             {!manual.length&&<button className="nav make-group" onClick={()=>display({type:'folders',ids:chosen})}><FolderPlus size={16}/>カテゴリーを作成</button>}
@@ -853,7 +887,7 @@ export default function Paper() {
               </small>
             </div>
            </div>
-           <ReferenceShelf lists={lists} active={manuscript?.id} display={display} jump={jump} dragging={dragging} change={shelf.change}/>
+           <ReferenceShelf context={groupContext} lists={lists} active={manuscript?.id} display={display} jump={jump} dragging={dragging} change={shelf.change}/>
           </aside>
           <section className="center feed">
             <div className="row between">
@@ -885,7 +919,10 @@ export default function Paper() {
                   }
                 >
                   <button onClick={output}>CSV（メモつき）</button>
-                  <button onClick={ris}>RIS（文献管理用）</button>
+                  <button onClick={()=>download(rows,title)}>RIS（表示結果）</button>
+                  <button onClick={()=>download(rows,title,'bib')}>BibTeX（表示結果）</button>
+                  {!!selected.length&&<><button onClick={()=>download(selected,'Folio')}>RIS（選択 {selected.length} 件）</button>
+                  <button onClick={()=>download(selected,'Folio','bib')}>BibTeX（選択 {selected.length} 件）</button></>}
                 </Menu>
               </div>
             </div>
@@ -918,13 +955,16 @@ export default function Paper() {
                 {manuscript&&<option value="reference">登録順</option>}
                 <option value="rel">一致度順</option>
                 <option value="ai">AI評価順</option>
-                <option value="new">新着順</option>
+                <option value="new">新しい順</option>
+                <option value="old">古い順</option>
+                <option value="abc">タイトル A–Z</option>
               </select>
             </div>
+            <Filters all={all} value={fields} update={filter}/>
             <div className="lib-tools row wrap">
              <label className="check" title="全ページの検索結果を選択"><input type="checkbox" disabled={!rows.length} checked={checked(rows)} onChange={()=>mark(rows)}/>全件</label>
              <select aria-label="表示のまとめ方" value={layout} onChange={e=>{arrange(e.target.value);localStorage.setItem('radar:layout',e.target.value)}}>
-              <option value="list">一覧表示</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
+              <option value="list">一覧表示</option><option value="year">出版年別</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
              </select>
              <select aria-label="保存状態" value={only} onChange={e=>limit(e.target.value)}>
               <option value="any">すべての状態</option><option value="active">処理中</option><option value="pending">一括処理待ち</option><option value="partial">途中・要確認</option><option value="readyText">翻訳完了</option><option value="readyArt">図解完了</option><option value="complete">すべて完了</option><option value="pdf">PDFあり</option><option value="missing">PDFなし</option><option value="todo">訳文・図解なし</option><option value="translated">訳文あり</option><option value="art">図解あり</option><option value="unfiled">未分類</option>
@@ -991,8 +1031,10 @@ export default function Paper() {
               </div>
             )}
           </aside>
+          {panel?.type==='record'&&<EditRecord item={panel.item} change={shelf.change} close={()=>display(null)}/>}
+          {menu&&<Actions menu={menu} close={()=>setMenu(null)}/>}
           {panel?.type==='reference'&&<ReferenceDialog panel={panel} lists={lists} change={shelf.change} close={()=>display(null)} deleted={id=>{if(manuscript?.id===id)jump('all')}}/>}
-          {panel?.type==='folders'&&<Folders d={d} ids={panel.ids} change={shelf.change} close={()=>display(null)} jump={id=>id?jump('folder',id):jump('all')}/>}
+          {panel?.type==='folders'&&<Folders item={panel.item} d={d} ids={panel.ids} change={shelf.change} close={()=>display(null)} jump={id=>id?jump('folder',id):jump('all')}/>}
           {panel?.type==='news'&&<Discovery d={d} shelf={shelf} close={()=>display(null)} jump={()=>jump('digest')}/>}
           {settings && <Config d={d} close={() => edit(false)} save={update} />}
         </main>
