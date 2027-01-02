@@ -9,7 +9,7 @@ const port = Number(process.env.FOLIO_PORT||8796)
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('FOLIO_PORT の値を確認してください。')
 const codex=require('./codex.cjs')
 const tutor=require('./tutor.cjs')
-const version='folio-public-3.3.0'
+const version='folio-public-3.3.1'
 const radar=require('../Core/routes.cjs')
 const host = '127.0.0.1'
 const origin = 'http://' + host + ':' + port

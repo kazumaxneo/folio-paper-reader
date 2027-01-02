@@ -210,21 +210,24 @@ def assessment(a, b):
         cached = {}
     if key in cached:
         return cached[key]
-    fields = ("reason", "difference", "question")
+    # Reuse 3.3.0 comparisons. The graph can label earlier entries from the title.
+    fields = ("reason", "difference", "question", "topic")
     axes = {"focus": 5, "subject": 3, "method": 2}
     schema = dict(type="object", required=[*fields, *axes], additionalProperties=False,
                   properties={**{k: {"type": "string"} for k in fields},
                               **{k: dict(type="integer", minimum=0, maximum=10) for k in axes}})
     text = local_ai.answer(dict(prompt=PROMPT, data=payload, json=True,
-                                q="reason, difference, question, focus, subject, method の順で記述。/no_think"),
+                                q="reason, difference, question, topic, focus, subject, method の順で記述。topicはBの特徴が分かる具体的な日本語の短い見出し（14文字以内）。著者名、一般語だけの見出し、句点は不要。/no_think"),
                            schema=schema)["text"]
     try:
         obj = json.loads(text)
         if any(type(obj[k]) is not int or not 0 <= obj[k] <= 10 for k in axes):
             raise ValueError()
-        for k in fields:
+        for k in ("reason", "difference", "question"):
             if not isinstance(obj[k], str) or not obj[k].strip():
                 raise ValueError()
+        if not isinstance(obj.get("topic"), str):
+            obj["topic"] = ""
         answer = {k: obj[k] for k in (*fields, *axes)}
         answer["score"] = sum(w * obj[k] for k, w in axes.items())
     except (ValueError, KeyError, TypeError):

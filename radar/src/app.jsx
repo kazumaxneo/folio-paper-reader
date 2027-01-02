@@ -27,4 +27,4 @@ import "./compact.css"
 import "./genres.css"
 import "./related.css"
 import "./title-tools.css"
-
+import "./paper-graph.css"

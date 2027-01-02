@@ -45,10 +45,11 @@ def check():
             assert papers.FILE.read_bytes() == before
 
         params = dict(map=g["map"], uid=g["items"][0]["paper"]["uid"])
-        reply = dict(focus=8, subject=6, method=3, reason="共通", difference="相違", question="問い")
+        reply = dict(focus=8, subject=6, method=3, topic="天文学の比較", reason="共通", difference="相違", question="問い")
         with patch.object(r.local_ai, "answer", return_value={"text": json.dumps(reply)}) as ai:
             for _ in range(2):
-                assert r.action(dict(op="judge", **params))["score"] == 64
+                judged = r.action(dict(op="judge", **params))
+                assert judged["score"] == 64 and judged["topic"] == reply["topic"]
             assert ai.call_count == 1
         with patch.object(r.local_ai, "answer", return_value={"text": '{"score": 200}'}):
             try:

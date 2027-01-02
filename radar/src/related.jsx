@@ -3,98 +3,21 @@ import {createPortal} from 'react-dom'
 import {ArrowLeft, ArrowUpRight, BookOpen, Check, ChevronRight, CircleHelp, ExternalLink, List,
   LoaderCircle, Network, Pause, Play, Plus, RefreshCw, Search, Sparkles, X} from 'lucide-react'
 import {api} from './ui'
+import {MapView} from './paper-graph'
+import {author,year,evidenceFor,weighted,tone,why,labels,profiles} from './graph-metrics.mjs'
 
 const names = {similar:'PubMed 関連',references:'起点の参考文献',cited:'起点を引用',title:'タイトルの一致'}
 const directions = {all:'すべての経路',similar:'関連論文',references:'起点の参考文献',cited:'起点を引用'}
-const author = p => (p.authors?.split(',')[0]?.trim().replace(/\s+[A-Z]{1,4}\.?$/,'') || p.journal || '著者不明')
-const year = p => p.pubYear || p.date?.slice(0,4) || '年不明'
 const keyOf = item => item.paper.uid
-const tone = item => item.routes.includes('cited') ? '#137f80' : item.routes.includes('references') ? '#a2518d' : '#4962c5'
-const clip = (s,max) => s.length>max?s.slice(0,max-1)+'…':s
-
-function MapView({graph,items,selected,onPick,judging}){
-  const host=useRef()
-  const [size,resize]=useState([840,530])
-  const [hover,highlight]=useState('')
-  useEffect(()=>{
-    const ro=new ResizeObserver(([e])=>resize([e.contentRect.width,e.contentRect.height]))
-    ro.observe(host.current)
-    return ()=>ro.disconnect()
-  },[])
-  const w=Math.max(620,Math.round(size[0])), h=Math.max(390,Math.ceil(items.length/2)*48+32,Math.round(size[1]))
-  const x=w/2, y=h/2
-  const focus=hover||selected
-  const seed=graph.seed
-  const dots=items.map((item,i)=>{
-    const dir=i%2?1:-1
-    const n=dir===1?Math.floor(items.length/2):Math.ceil(items.length/2)
-    const pos=n===1?.5:Math.floor(i/2)/(n-1)
-    const cy=n===1?y:Math.round(47+pos*(h-94))
-    const cx=Math.round(x+dir*(x-(w<730?131:155))*(.65+.35*Math.sin(Math.PI*pos)))
-    const uid=keyOf(item)
-    const d='M'+x+' '+y+' C'+(x+(cx-x)*.43)+' '+(y+(cy-y)*.27)+' '+(cx-dir*63)+' '+cy+' '+cx+' '+cy
-    return {item,uid,cx,cy,d,dir,color:item.ai?tone(item):'#8394b0'}
-  })
-  return <div ref={host} className="rm-canvas">
-    <svg width={w} height={h} aria-label="関連論文のネットワーク" role="group">
-      <defs>
-        <linearGradient id="rm-seed" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#7162e2"/><stop offset=".62" stopColor="#4849b4"/><stop offset="1" stopColor="#22317e"/>
-        </linearGradient>
-        <radialGradient id="rm-halo"><stop stopColor="#a49cff" stopOpacity=".34"/><stop offset="1" stopColor="#b0aeff" stopOpacity="0"/></radialGradient>
-      </defs>
-      <circle cx={x} cy={y} r={Math.min(x,y)*.86} fill="url(#rm-halo)"/>
-      {[.31,.59,.87,1.15].map((r,i)=><circle key={i} cx={x} cy={y} r={r*Math.min(x,y)} stroke="#7d8ccc" strokeDasharray={i%2?'3 6':undefined} strokeOpacity=".15" fill="none"/>)}
-      {dots.map(({item,uid,d,color})=><path key={uid} d={d} fill="none" stroke={color} strokeLinecap="round" pointerEvents="none"
-        strokeWidth={item.ai?1.1+10*(item.ai.score/100)**3.1:1.6} strokeDasharray={item.ai?undefined:'4 6'}
-        opacity={uid===focus?.95:uid===selected?.72:.46}/>)}
-      {dots.map(({uid,d,item})=><path key={uid} d={d} fill="none" stroke="transparent" strokeWidth={17}
-        cursor="pointer" className="rm-link" onClick={()=>onPick(uid)} onMouseEnter={()=>highlight(uid)} onMouseLeave={()=>highlight('')}>
-        <title>{item.paper.title}</title>
-      </path>)}
-      {dots.map(({uid,item,dir,cx,cy,color})=>{
-        const p=item.paper, active=uid===selected, bright=focus===uid
-        const value=item.ai?.score??(judging===uid?'…':'–')
-        const label=author(p)+' · '+year(p)
-        return <g key={uid} className="rm-dot" role="button" aria-pressed={active} tabIndex={0}
-          aria-label={label+' '+p.title+' '+(item.ai?'関連度 '+value:'未判定')}
-          onMouseEnter={()=>highlight(uid)} onMouseLeave={()=>highlight('')} onClick={()=>onPick(uid)}
-          onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick(uid)}}}>
-          <title>{p.title}</title>
-          <g transform={'translate('+cx+' '+cy+')'}>
-            <rect x={dir>0?0:-131} y={-22} width={131} height={44} fill="transparent"/>
-            <circle r="24" className="rm-ring" fill={color} fillOpacity={active?.14:bright?.09:0} stroke={color} strokeOpacity={bright||active?.55:0}/>
-            <circle r="18" fill={bright||active?color:'white'} stroke={color} strokeWidth={1.8}/>
-            <text textAnchor="middle" y="4.4" fill={bright||active?'white':color} fontWeight="700" fontSize="13">{value}</text>
-            <g textAnchor={dir>0?'start':'end'} transform={'translate('+(dir*31)+' 0)'}>
-              <text fill={active?'#363b9b':'#263751'} y="-2" fontWeight={active?720:540} fontSize="13">{clip(author(p),w<730?11:15)}</text>
-              <text y="15" fill="#63718a" fontSize="11.5">{year(p)}{p.oa?'  ·  OA':''}{item.saved?'  ✓':''}</text>
-            </g>
-          </g>
-        </g>
-      })}
-      <g transform={'translate('+x+' '+y+')'} className="rm-core">
-        <title>{seed.title}</title>
-        <circle r="61" fill="#fff" stroke="#d2d3f5" strokeWidth="1.5"/>
-        <circle r="55" fill="url(#rm-seed)"/>
-        <g textAnchor="middle" fill="white">
-          <text y="-18" opacity=".83" fontSize="11" letterSpacing="2">起点</text>
-          <text y="5" fontSize="14" fontWeight="650">{clip(author(seed),11)}</text>
-          <text y="25" fontSize="12.5" opacity=".9">{year(seed)}</text>
-        </g>
-      </g>
-    </svg>
-  </div>
-}
 
 function ListView({items,sort,selected,onPick}){
   const rows=[...items].sort((a,b)=>sort==='recent'?
-    (b.paper.date||'').localeCompare(a.paper.date||''):(b.ai?.score??-1)-(a.ai?.score??-1))
+    (b.paper.date||'').localeCompare(a.paper.date||''):(b.score??-1)-(a.score??-1))
   return <div className="rm-list">
     {rows.map(item=>{
       const p=item.paper
       return <button key={p.uid} aria-pressed={selected===p.uid} onClick={()=>onPick(p.uid)}>
-        <strong style={{color:tone(item)}}>{item.ai?.score??'–'}</strong>
+        <strong style={{color:tone(item)}}>{item.ai?'':'≈'}{item.score??'–'}</strong>
         <span><small>{author(p)}　{year(p)}　{p.oa?'OA　':''}{item.routes.map(k=>names[k]).join('・')}{item.saved?'　✓ 登録済み':''}</small>{p.title}</span>
         <ChevronRight/>
       </button>
@@ -121,18 +44,23 @@ function Inspector({seed,item,save,reroot,saving,busy,judging,error}){
       <div className="rm-byline" title={p.authors}>{author(p)}{p.authors?.includes(',')?' et al.':''}　{p.journal}</div>
       {p.doi&&<a href={'https://doi.org/'+encodeURI(p.doi)} target="_blank" rel="noopener noreferrer">DOI {p.doi} <ArrowUpRight/></a>}
       <div className="rm-judgment">
-        <div className="rm-score"><Sparkles/>AI 関連度
-          {ai?<strong>{ai.score}<span> / 100</span></strong>:<span>{judging?'判定中…':'未判定'}</span>}
+        <div className="rm-score"><Sparkles/>{ai?'関連度':'暫定の関連度'}
+          <strong>{item.score??'–'}<span> / 100</span></strong>
         </div>
-        {ai?<><div className="rm-meter"><i style={{width:ai.score+'%'}}/></div>
-          <div className="rm-breakdown" title="問い50%、対象30%、手法20%の配分。資料に記載がない項目は低くなります。">
-            <span>問い <b>{ai.focus*5}</b> / 50</span><span>対象 <b>{ai.subject*3}</b> / 30</span><span>手法 <b>{ai.method*2}</b> / 20</span>
-          </div>
-          <h4>なぜ近いのか</h4><p>{ai.reason}</p>
+        <div className="rm-meter"><i style={{width:(item.score??0)+'%',background:tone(item)}}/></div>
+        {ai&&<div className="pg-breakdown">{item.parts.map((part,i)=>
+          <span key={i}>{labels[i]}<b>{part===null?'–':Number(part.toFixed(1))}</b><em> / {item.evidence.overlap===null?(i===3?'–':item.weights[i]*1.25):item.weights[i]}</em></span>)}</div>}
+        <h4>なぜ近いのか</h4><p>{why(item)}</p>
+        {!!item.evidence.shared.length&&<div className="pg-words" aria-label="共通語">{item.evidence.shared.map(w=><span key={w}>{w}</span>)}</div>}
+        {ai?<>
           <h4>研究の違い</h4><p>{ai.difference}</p>
           <div className="rm-question"><h4><CircleHelp/>研究のギャップを探る問い</h4><p>{ai.question}</p></div>
           <small>起点をA、選択した論文をBとして比較。{seed.abstract&&p.abstract?'タイトルと抄録を使用。':'抄録がない論文はタイトルのみ使用。'}AIの解釈と問いは原文でご確認ください。</small></>:
-          <p>{judging?'研究対象・手法・問いを比較しています。':'判定後に、共通点と違い、次に確かめたい問いを表示します。'}</p>}
+          <small>{judging?'AIがこの論文を比較中です。':'AI判定前です。'}暫定点はタイトル・抄録の共通語から計算します。AI判定後に問い・対象・手法の評価を反映します。</small>}
+        <details className="pg-explain"><summary>点数と線の太さの見方</summary>
+          <p>「概算（≈）」はタイトルと抄録の語の重なりです。タイトルの語の基本の重みは抄録の4倍です。AI判定後は共通語を20点、問い・対象・手法を合計80点として集計します。比較できる語がない場合はAIのみで換算します。</p>
+          <p>合計点が高いほど太い線です。近い点数の違いも見えるよう、表示範囲内の点差に応じて太さの幅を調整しています。色は探索経路です。引用の有無では加点しません。</p>
+        </details>
       </div>
       <Abstract p={p} name="候補（B）"/><Abstract p={seed} name="起点（A）"/>
     </div>
@@ -157,8 +85,12 @@ export function Related({origin,data,update,close}){
   const [view,display]=useState('graph'),[oa,onlyOA]=useState(false)
   const [picked,select]=useState(''),[small,narrow]=useState(false)
   const [inspect,detail]=useState(false)
+  const [wide,expand]=useState(false)
+  const [profile,weight]=useState('balanced'),[threshold,filter]=useState(0)
   const rows=graph?.items||[]
-  const items=rows.filter(v=>!oa||v.paper.oa).map(v=>v.saved||!data.papers.some(p=>p.uid===v.paper.uid)?v:{...v,saved:true})
+  const available=rows.filter(v=>!oa||v.paper.oa).map(v=>
+    weighted(v.saved||!data.papers.some(p=>p.uid===v.paper.uid)?v:{...v,saved:true},profile))
+  const items=view==='graph'?available.filter(v=>(v.score??0)>=threshold):available
   const item=items.find(v=>keyOf(v)===picked)||items[0]
   const done=rows.filter(v=>v.ai).length
   const current=graph?.args??(origin.uid?{uid:origin.uid}:{query})
@@ -198,8 +130,11 @@ export function Related({origin,data,update,close}){
     try{
       const result=await api('related',{...args,op:'find',scope:mode,limit:n})
       if(run!==ticket.current)return
-      if(branch&&graph)trail(old=>[...old,{graph,picked,scope,limit,oa}].slice(-20))
-      const map={...result,args}
+      if(branch&&graph)trail(old=>[...old,{graph,picked,scope,limit,oa,profile,threshold}].slice(-20))
+      const measure=evidenceFor(result.seed)
+      const map={...result,args,workspace:{mode:graph?.workspace.mode},
+        items:result.items.map(v=>({...v,evidence:measure(v.paper)}))}
+      filter(0)
       writeGraph(map);select('');detail(false);onlyOA(false);edit(false)
       priority.current=''
       count(n);restrict(mode)
@@ -216,13 +151,14 @@ export function Related({origin,data,update,close}){
     const last=path.at(-1)
     trail(path.slice(0,-1))
     writeGraph(last.graph);select(last.picked);detail(false)
-    count(last.limit);restrict(last.scope);onlyOA(last.oa)
+    count(last.limit);restrict(last.scope);onlyOA(last.oa);filter(last.threshold);weight(last.profile)
     fail('');aiFail('');saveFail('')
     compare(last.graph)
   }
-  function pick(uid){
+  function pick(uid,kind){
     priority.current=uid
-    select(uid);detail(true);saveFail('')
+    if(kind!=='preview')expand(false)
+    select(uid);detail(small&&kind!=='preview');saveFail('')
   }
   async function save(){
     store(true);saveFail('')
@@ -237,7 +173,11 @@ export function Related({origin,data,update,close}){
   useEffect(()=>{
     const dialog=modal.current
     dialog.showModal()
-    const resize=()=>narrow(dialog.clientWidth<940)
+    const resize=()=>{
+      const compact=dialog.clientWidth<940
+      narrow(compact)
+      if(!compact)detail(false)
+    }
     resize()
     window.addEventListener('resize',resize)
     if(origin.uid)find({uid:origin.uid})
@@ -246,7 +186,7 @@ export function Related({origin,data,update,close}){
   const focus=small&&inspect&&!!item
   const atRoot=!path.length&&!origin.uid
   const pending=total>done
-  return createPortal(<dialog ref={modal} className="rel-map" aria-label="関連論文マップ" onCancel={e=>{e.preventDefault();if(!saving)close()}}
+  return createPortal(<dialog ref={modal} className={'rel-map'+(wide?' pg-wide':'')} aria-label="関連論文マップ" onCancel={e=>{e.preventDefault();if(wide)expand(false);else if(!saving)close()}}
     onKeyDown={e=>e.stopPropagation()}>
     <div className="rm-top">
       <div className="rm-symbol"><Network/></div>
@@ -277,24 +217,28 @@ export function Related({origin,data,update,close}){
         {<button title="起点を変更" aria-label="起点を変更" disabled={saving} onClick={()=>{type(graph.seed.doi||graph.seed.title);edit(!editing)}}><Search/></button>}
         <button title="再検索" aria-label="再検索" disabled={saving} onClick={()=>find(current)}><RefreshCw/></button>
       </div>
-      <div className={'rm-grid'+(focus?' rm-focus':'')}>
+      <div className={'rm-grid'+(focus?' rm-focus':'')+(!item?' pg-empty':'')}>
         <div className="rm-left">
           <div className="rm-tools">
             <div className="rm-switch">
               {[['graph',Network,'マップ'],['score',List,'関連度順'],['recent',List,'新しい順']].map(([k,Icon,label])=>
-                <button key={k} onClick={()=>display(k)} aria-pressed={view===k}><Icon/>{label}</button>)}
+                <button key={k} onClick={()=>{if(k!=='graph')expand(false);display(k)}} aria-pressed={view===k}><Icon/>{label}</button>)}
             </div>
+            <select aria-label="関連度の重み付け" title="関連度の重み付け" value={profile} onChange={e=>weight(e.target.value)}>
+              {Object.entries(profiles).map(([k,p])=><option key={k} value={k}>{p.name}</option>)}
+            </select>
             <label><input type="checkbox" checked={oa} onChange={e=>onlyOA(e.target.checked)}/>OAのみ</label>
-            <b>{items.length}件</b>
+            <b>{items.length!==total?items.length+" / "+total:total}件</b>
           </div>
           {graph.warnings.length>0&&<div className="rm-warning">{graph.warnings.join(' ')}</div>}
-          {item?(view==='graph'?<MapView graph={graph} items={items} selected={keyOf(item)} onPick={pick} judging={judging}/>:
+          {wide&&!available.length&&<button onClick={()=>expand(false)}>詳細欄を戻す</button>}
+          {available.length?(view==='graph'?<MapView key={graph.map} graph={graph} items={items} selected={item&&keyOf(item)} onPick={pick} judging={judging}
+            threshold={threshold} filter={filter} profile={profile} workspace={graph.workspace} small={small} wide={wide} expand={value=>{detail(false);expand(value)}}/>:
             <ListView items={items} sort={view} selected={keyOf(item)} onPick={pick}/>):
             <div className="rm-wait"><Search/><b>{oa?'公開論文がありません':'該当する文献が見つかりません'}</b>
               <span>{oa?'「OAのみ」を解除するとすべての候補を表示できます。':'検索の経路を変えるか、起点の書誌情報を確認してください。'}</span>
               {scope!=='all'&&<button onClick={()=>find(current,'all')}>すべての経路で探索</button>}
             </div>}
-          {view==='graph'&&<div className="rm-legend"><span><i/>関連</span><span><i/>参考文献</span><span><i/>起点を引用</span><span>太い線ほど高い関連度・破線は未判定</span></div>}
           {total>0&&<div className="rm-progress">
             <div><Sparkles/><span aria-live="polite">AI判定　{done} / {total}件</span><progress value={done} max={total}/>
               {pending?<button onClick={()=>judging?stop():compare(graph)}>{judging?<><Pause/>停止</>:<><Play/>{aiError?'再試行':'再開'}</>}</button>:<span><Check/>完了</span>}
@@ -303,7 +247,7 @@ export function Related({origin,data,update,close}){
           </div>}
         </div>
         {focus&&<button className="rm-return" onClick={()=>detail(false)}><ArrowLeft/>候補に戻る</button>}
-        {item&&(!small||focus)&&<Inspector item={item} seed={graph.seed} saving={saving} save={save} busy={saving} error={saveErr}
+        {item&&!wide&&(!small||focus)&&<Inspector item={item} seed={graph.seed} saving={saving} save={save} busy={saving} error={saveErr}
            judging={judging===keyOf(item)} reroot={()=>find({map:graph.map,uid:keyOf(item)},'all',limit,true)}/>}
       </div>
     </>}

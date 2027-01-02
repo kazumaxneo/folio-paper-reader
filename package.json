@@ -1,6 +1,6 @@
 {
   "name": "folio-paper-reader",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "private": true,
   "description": "A local PDF reader for English and Japanese with optional on-device language models.",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build.cjs",
     "start": "node build.cjs && node start.cjs",
-    "check": "node build.cjs && node tests/smoke.cjs && node radar/citation-tests.mjs && node tests/folio-progress.cjs",
+    "check": "node build.cjs && node tests/smoke.cjs && node radar/citation-tests.mjs && node tests/folio-progress.cjs && node tests/graph.mjs",
     "test": "npm run check"
   },
   "devDependencies": {

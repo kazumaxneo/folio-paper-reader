@@ -18,7 +18,7 @@
 .rel-map .rm-primary{background:linear-gradient(136deg,#595edb,#4544b6);color:white;border:1px solid #3736ac;box-shadow:0 4px 10px #4848ba21,inset 0 1px 1px #fff4}
 .rel-map .rm-primary:hover:enabled{background:#3637a1;color:white}
 .rel-map small{font-size:12px}
-.rm-top,.rm-form,.rm-origin,.rm-tools,.rm-meta,.rm-legend,.rm-progress>div,.rm-switch,.rm-actions,.rm-score,.rm-question h4,.rm-evidence summary{display:flex;align-items:center;gap:10px}
+.rm-top,.rm-form,.rm-origin,.rm-tools,.rm-meta,.rm-progress>div,.rm-switch,.rm-actions,.rm-score,.rm-question h4,.rm-evidence summary{display:flex;align-items:center;gap:10px}
 .rm-top{padding:18px 23px}
 .rm-symbol{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,#4a65d9,#6854c4);color:white;box-shadow:0 5px 12px #4948aa22}
 .rm-symbol .lucide{width:21px;height:21px}
@@ -42,19 +42,7 @@
 .rm-switch{gap:3px;background:#e9edf5;padding:3px;border-radius:12px}
 .rm-switch button{background:transparent;border-color:transparent;font-size:12px;padding:7px 12px}
 .rm-switch button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px #1924521a;color:#4646b8}
-.rm-canvas,.rm-list{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-.rm-canvas{background:radial-gradient(#5265a51a .84px, transparent 1px) center / 17px 17px}
-.rm-canvas>svg{display:block;font-family:var(--font-ui)}
-.rm-dot{cursor:pointer;outline:none}
-.rm-dot:focus-visible{outline:none}
-.rm-dot:focus-visible .rm-ring{stroke:#28328e;stroke-opacity:1;stroke-width:2.5}
-.rm-dot .rm-ring,.rm-canvas path{transition:opacity .2s,fill-opacity .2s,stroke-opacity .2s,stroke-width .3s}
-.rm-core{filter:drop-shadow(0 5px 13px #3943ab38)}
-.rm-legend{padding:12px 21px 18px;gap:8px 16px;font-size:11.5px;color:#51617c;flex-wrap:wrap;justify-content:center}
-.rm-legend i{display:inline-block;background:#4962c5;margin-right:5px;width:9px;height:9px;border-radius:100%}
-.rm-legend span:nth-child(2) i{background:#a2518d}
-.rm-legend span:nth-child(3) i{background:#137f80}
-.rm-legend span:last-child{color:#596985}
+.rm-list{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .rm-progress{background:#ffffffb8;border-top:1px solid var(--line);padding:12px 22px;color:#4349aa;font-size:12.5px;font-weight:550}
 .rm-progress span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .rm-progress progress{min-width:30px;flex:1;height:6px;appearance:none;border:none;overflow:hidden;border-radius:12px;background:#e9ebf6}
@@ -117,7 +105,6 @@
  .rm-copy{padding:19px}
  .rm-tools,.rm-progress,.rm-actions{padding:10px 13px}
  .rm-actions button{font-size:12px}
- .rm-legend{padding-block:6px 10px}
 }
 @container rel (max-width:939px){
  .rm-grid{display:flex;flex-direction:column}
@@ -141,14 +128,9 @@
  .rm-tools{gap:4px;flex-wrap:wrap;padding:8px}
  .rm-tools .lucide{display:none}
  .rm-tools .rm-switch button{font-size:11.5px;padding:6px}
- .rm-legend{gap:3px 9px;font-size:11px;padding:6px 10px}
  .rm-progress{padding:8px 10px}
  .rm-actions button{font-size:11.5px}
 }
 @media(max-width:1140px){.paper button.rel-open span{display:none}}
 
 .rm-origin button+button{margin-left:0}
-
-.rm-breakdown{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;font-size:11.5px;color:#57678a}
-.rm-breakdown span{border-radius:7px;padding:4px 9px;background:#f3f5fb}
-.rm-breakdown b{font-size:12px;color:#414794}
