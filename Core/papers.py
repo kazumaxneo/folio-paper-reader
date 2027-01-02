@@ -61,19 +61,19 @@ def clean(s):
     return re.sub(r"\s+", " ", plain).strip()
 
 
-def collect(topic, days, oa=False, limit=35):
+def collect(topic, days, oa=False, limit=35, rules=None):
     label, terms = topic
     terms = [t.strip().replace('"', "") for t in terms.split(",") if t.strip()]
     today = dt.date.today()
-    query = (
-        "("
-        + " OR ".join('TITLE_ABS:"' + t + '"' for t in terms)
-        + ") AND FIRST_PDATE:["
-        + str(today - dt.timedelta(days=days - 1))
-        + " TO "
-        + str(today)
-        + "]"
-    )
+    rules=rules or {}
+    field='TITLE' if rules.get('field')=='title' else 'TITLE_ABS'
+    joiner=' AND ' if rules.get('logic')=='all' else ' OR '
+    query = '('+joiner.join(field+':"'+t+'"' for t in terms)+')'
+    for term in rules.get('required',[]):
+        query+=' AND TITLE_ABS:"'+term+'"'
+    for term in rules.get('avoid',[]):
+        query+=' NOT TITLE_ABS:"'+term+'"'
+    query+=' AND FIRST_PDATE:['+str(today - dt.timedelta(days=days - 1))+' TO '+str(today)+']'
     if oa: query += " AND OPEN_ACCESS:Y"
     params = urllib.parse.urlencode(
         dict(

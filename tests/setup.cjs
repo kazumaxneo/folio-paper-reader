@@ -113,6 +113,8 @@ module.exports=async function testSetup(base){
     assert.deepEqual(fs.readFileSync(path.join(next+'-detached',saved.file)),fixture)
     console.log('PASS  native folder actions, path persistence, missing drive, separate weights and reset')
     fs.writeFileSync(dest,'different')
+    // Ensure a distinct timestamp even on filesystems that coalesce rapid writes of equal size.
+    fs.utimesSync(dest,1,1)
     assert.equal(store.ready('hy18'),false)
     assert.ok((await submit(body)).error)
     assert.equal(fs.readFileSync(dest,'utf8'),'different')

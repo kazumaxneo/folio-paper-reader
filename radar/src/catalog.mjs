@@ -24,13 +24,14 @@ export function serialize(items,format){
  const unique=[...new Map(items.map(p=>[p.uid,p])).values()]
  return unique.map((p,i)=>{
   const authors=clean(p.authors).replace(/\.$/,'').split(/\s*[,;，；]\s*/).filter(Boolean)
+  const keywords=[...new Set(p.genreNames||[])]
   const fields={title:p.title,journal:p.journal,year:yearOf(p),doi:p.doi,url:p.url,abstract:p.abstract,volume:p.volume,pages:p.pages}
   if(format==='bib'){
    const escape=v=>clean(v).replace(/[\\{}%$#&_~^]/g,x=>({'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'}[x]||'\\'+x))
-   const pairs=Object.entries({...fields,author:authors.join(' and ')}).filter(([,v])=>clean(v))
+   const pairs=Object.entries({...fields,author:authors.join(' and '),keywords:keywords.join(', ')}).filter(([,v])=>clean(v))
    return '@article{Folio'+(p.pmid||yearOf(p))+'_'+(i+1)+',\n'+pairs.map(([k,v])=>'  '+k+' = {'+escape(v)+'}').join(',\n')+'\n}\n'
   }
-  const values=[['TY','JOUR'],['TI',p.title],...authors.map(a=>['AU',a]),['JO',p.journal],['PY',yearOf(p)],['DA',clean(p.date).replaceAll('-','/')],['DO',p.doi],['UR',p.url],['AB',p.abstract]]
+  const values=[['TY','JOUR'],['TI',p.title],...authors.map(a=>['AU',a]),['JO',p.journal],['PY',yearOf(p)],['DA',clean(p.date).replaceAll('-','/')],['DO',p.doi],['UR',p.url],...keywords.map(g=>['KW',g]),['AB',p.abstract]]
   return values.filter(([,v])=>clean(v)).map(([tag,v])=>tag+'  - '+clean(v)).join('\r\n')+'\r\nER  - \r\n'
  }).join('\r\n')
 }

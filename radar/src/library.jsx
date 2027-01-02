@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react'
 import {Pencil,Trash2,FolderPlus,Plus,CheckCheck,ChevronDown,BookMarked,ListChecks,Layers,ChevronRight,Settings2,BrainCircuit,Download,CalendarDays,RefreshCw,X,Check,ArrowRight,FileText,Sparkles,Folder,Files,Library,Inbox,Bookmark,NotebookPen,Image,Languages} from 'lucide-react'
 import {api,Modal,notice,fail,Busy} from './ui'
+import {GenreForm,SubjectPicker} from './genres'
 import {Lens} from './lens'
 import {Meter} from './meter'
 import {publications} from './meter-data.mjs'
@@ -44,12 +45,13 @@ export function useShelf(d,set){
   if(await change('reading',{ids,value}))notice(value?'今月の読了に記録しました。':'今月の読了を取り消しました。')
  }
  useEffect(()=>{setReadState({ids:readIds,mark})},[readIds])
- async function poll(op,manual=false){
-  const r=await api('papers',{op,manual})
-  if(stamp.current!==null&&r.stamp!==stamp.current){
+ async function poll(op,manual=false,params={}){
+  const r=await api('papers',{op,manual,...params})
+  if((stamp.current!==null||manual)&&r.stamp!==stamp.current&&!r.running){
    stamp.current=r.stamp
    const next=await api('papers');set(next)
-   if(r.phase==='完了')notice('AI新着 '+next.digest.ids.length+'件 · PDF '+next.digest.downloaded+'件')
+   if(r.phase==='完了'&&r.job==='classify')notice(r.message)
+   else if(r.phase==='完了')notice('AI新着 '+next.digest.ids.length+'件 · PDF '+next.digest.downloaded+'件')
    else notice(r.phase,true)
   }
   stamp.current=r.stamp
@@ -65,14 +67,17 @@ export function useShelf(d,set){
     if(!closed)timer=setTimeout(()=>watch(r.running?'pulse':'discover'),r.running?1400:60000)
    }catch(e){if(!closed)timer=setTimeout(()=>watch('pulse'),14000)}
   }
-  watch('discover')
+  watch(status.running?'pulse':'discover')
   return ()=>{closed=true;clearTimeout(timer)}
  },[!!d,!!status.running])
  async function start(){
   try{await poll('discover',true)}catch(e){fail(e)}
  }
  async function stop(){try{await poll('stop');notice('現在の処理が終わり次第停止します。')}catch(e){fail(e)}}
- return {progress,change,month,readIds,mark,status,start,stop}
+ async function classify(id,ids,threshold){
+  try{await poll('classify',true,{id,ids,threshold});return true}catch(e){fail(e);return false}
+ }
+ return {progress,change,month,readIds,mark,status,start,stop,classify}
 }
 export function collections(d,all){
  const manual=(d?.collections||[]).map((c,i)=>({...c,color:tones[i%tones.length],members:new Set(c.ids)}))
@@ -144,48 +149,80 @@ export function Folders({d,ids,change,close,jump,item}){
  </div></Modal>
 }
 const rangeLabels={month:'今月',7:'過去7日',30:'過去30日',90:'過去90日',365:'過去365日'}
-export const describe=c=>c?(c.topic||'全テーマ')+' · '+rangeLabels[c.period]+' · '+(c.rank==='ai'?'AI関連度順':'新着順')+' '+c.limit+'件まで':''
-export function Discovery({d,shelf,close,jump}){
- const [v,set]=useState(d.discovery),[busy,lock]=useState(false)
+export const describe=c=>c?(c.genreIds?.length?('ジャンル別 · '+(c.method==='ai'?'AI判定 '+c.threshold+'点以上':'キーワード')):c.topic||'全テーマ')+' · '+rangeLabels[c.period]+' · '+(c.rank==='ai'?'AI関連度順':'新着順')+' '+(c.genreIds?.length?'各':'')+c.limit+'件まで':''
+export function Discovery({d,shelf,close,jump,genreId}){
+ const defaults={method:'keyword',source:'genre',threshold:60,required:'',avoid:'',genreIds:[]}
+ const [v,set]=useState(()=>({...defaults,...d.discovery,...(genreId?{genreIds:[genreId]}:{})}))
+ const [byGenre,choose]=useState(!!v.genreIds.length)
+ const [editing,edit]=useState(''),[busy,lock]=useState(false)
  const setKey=(k,value)=>set(o=>({...o,[k]:value}))
  const cfg=d.digest
+ const aiFilter=byGenre&&v.method==='ai'
+ const useTopic=!byGenre||(aiFilter&&v.source==='theme')
+ const invalid=busy||shelf.status.running||!Number.isInteger(v.limit)||v.limit<1||v.limit>30||
+  (byGenre&&!v.genreIds.length)||(aiFilter&&!(Number.isInteger(v.threshold)&&v.threshold>0&&v.threshold<=100))
  async function save(run){
   lock(true)
-  const x=await shelf.change('preferences',{value:v})
+  const value={...v,genreIds:byGenre?v.genreIds:[],topic:useTopic?v.topic:'',threshold:aiFilter?v.threshold:60}
+  const x=await shelf.change('preferences',{value})
   if(x){
    if(run){jump();await shelf.start()}
+   else notice('新着の取得条件を保存しました。')
    close()
   }
   lock(false)
  }
+ const themes=<label>ウォッチテーマ<select value={v.topic} onChange={e=>setKey('topic',e.target.value)}><option value="">全テーマ</option>{d.topics.map(([t])=><option key={t}>{t}</option>)}</select></label>
+ if(editing)return <Modal title={editing==='new'?'ジャンルを追加':'ジャンルを編集'} close={()=>edit('')}>
+  <GenreForm item={d.genres.find(g=>g.id===editing)} genres={d.genres} change={shelf.change}
+    onSave={id=>{if(!v.genreIds.includes(id))setKey('genreIds',[...v.genreIds,id]);edit('')}}
+    onCancel={()=>edit('')} onDelete={id=>{setKey('genreIds',v.genreIds.filter(i=>i!==id));edit('')}}/>
+ </Modal>
  return <Modal title="AI新着の条件" close={close}>
  <div className="stack discovery">
-  <p className="hint">Europe PMCで初回公開日を検索し、同じ論文をまとめます。キーワードは「テーマ設定」で編集できます。</p>
+  <div className="genre-switch"><button aria-pressed={!byGenre} onClick={()=>choose(false)}>ウォッチテーマ</button><button aria-pressed={byGenre} onClick={()=>choose(true)}>ジャンルで取得</button></div>
+  {byGenre?<div className="subject-box stack">
+   <SubjectPicker genres={d.genres} ids={v.genreIds} change={ids=>setKey('genreIds',ids)} edit={edit}/>
+   <div className="dis-grid">
+    <label>絞り込み方法<select value={v.method} onChange={e=>setKey('method',e.target.value)}>
+     <option value="keyword">キーワード一致</option><option value="ai">AIで分野を判定</option>
+    </select></label>
+    {aiFilter?<label>AI判定の下限（1〜100点）<input type="number" min={1} max={100} value={v.threshold} onChange={e=>setKey('threshold',Number(e.target.value))}/></label>:
+     <label>追加で含める語（すべて）<input placeholder="例　plants, rice" value={v.required} onChange={e=>setKey('required',e.target.value)}/></label>}
+    {aiFilter&&<label>判定候補の検索元<select value={v.source} onChange={e=>setKey('source',e.target.value)}><option value="genre">ジャンルの検索語</option><option value="theme">ウォッチテーマ</option></select></label>}
+    {aiFilter&&useTopic&&themes}
+    {aiFilter&&<label>追加で含める語（すべて）<input placeholder="例　plants, rice" value={v.required} onChange={e=>setKey('required',e.target.value)}/></label>}
+    <label>除外する語（いずれか）<input placeholder="例　review, editorial" value={v.avoid} onChange={e=>setKey('avoid',e.target.value)}/></label>
+   </div>
+   <p className="hint">{aiFilter?'候補のタイトル・抄録をローカルAIが判定します。基準未満や未判定の論文は取り込みません。':'鉛筆でジャンルごとの検索語と一致条件を変更できます。追加の条件はカンマで区切ります。'}</p>
+  </div>:<p className="hint">Europe PMCで初回公開日を検索し、同じ論文をまとめます。キーワードは「テーマ設定」で編集できます。</p>}
   <div className="dis-grid">
-   <label>ウォッチテーマ<select value={v.topic} onChange={e=>setKey('topic',e.target.value)}><option value="">全テーマ</option>{d.topics.map(([t])=><option key={t}>{t}</option>)}</select></label>
+   {!byGenre&&themes}
    <label>期間<select value={v.period} onChange={e=>setKey('period',e.target.value)}>{['month','7','30','90','365'].map(k=><option key={k} value={k}>{rangeLabels[k]}</option>)}</select></label>
-   <label>取得上限（1〜30件）<input type="number" min={1} max={30} value={v.limit} onChange={e=>setKey('limit',Number(e.target.value))}/></label>
-   <label>優先順<select value={v.rank} onChange={e=>set({...v,rank:e.target.value,ai:e.target.value==='ai'||v.ai})}><option value="new">公開日の新しい順</option><option value="ai">AI関連度の高い順</option></select></label>
+   <label>{byGenre?'各ジャンルの上限':'取得上限'}（1〜30件）<input type="number" min={1} max={30} value={v.limit} onChange={e=>setKey('limit',Number(e.target.value))}/></label>
+   <label>優先順<select value={v.rank} onChange={e=>setKey('rank',e.target.value)}><option value="new">公開日の新しい順</option><option value="ai">AI関連度の高い順</option></select></label>
    <label>自動取得<select value={v.every} onChange={e=>setKey('every',Number(e.target.value))}>{[0,1,7,30].map((x,i)=><option key={x} value={x}>{['手動のみ','毎日','7日ごと','30日ごと'][i]}</option>)}</select></label>
    <label>公開範囲<select value={v.oa?'oa':'all'} onChange={e=>setKey('oa',e.target.value==='oa')}><option value="all">すべての論文</option><option value="oa">オープンアクセスのみ</option></select></label>
   </div>
-  <label className="check"><input type="checkbox" checked={v.ai} disabled={v.rank==='ai'} onChange={e=>setKey('ai',e.target.checked)}/>ローカルAIで関連度と理由を付ける</label>
+  {!aiFilter&&<label className="check"><input type="checkbox" checked={v.ai||v.rank==='ai'} disabled={v.rank==='ai'} onChange={e=>setKey('ai',e.target.checked)}/>ローカルAIで関連度と理由を付ける</label>}
   <label className="check"><input type="checkbox" checked={v.pdf} onChange={e=>setKey('pdf',e.target.checked)}/>取得できる公開PDFをこのPCに自動保存</label>
-  <p className="hint">AI関連度順では新しい候補を最大{Math.min(30,2*v.limit)}件評価します。公開PDFはPMCと対応する公開元から取得します。該当する論文が少ないときは期間内の件数のみを表示します。</p>
-  <p className="hint">自動取得はアプリを開いたときと起動中に実行します。{d.background?'テーマ設定によりバックグラウンドでも取得します。':''}翻訳と画像生成はFolioで開始したときだけ実行します。</p>
+  <p className="hint">{byGenre?'Europe PMCに検索語と期間を送信します。選択したジャンルが重複する論文は1件にまとめます。':'AI関連度順では新しい候補を最大'+Math.min(30,2*v.limit)+'件評価します。'}自動取得はアプリ起動時と起動中に実行します。{d.background?'バックグラウンド取得も有効です。':''}</p>
   {cfg.at&&<small>前回　{cfg.at.replace('T',' ')}　{cfg.ids.length}件 · AI評価 {cfg.rated}件 · PDF {cfg.downloaded}件</small>}
-  <div className="row wrap"><button className="btn" disabled={busy||shelf.status.running||!(Number.isInteger(v.limit)&&v.limit>0&&v.limit<=30)} onClick={()=>save(false)}>条件を保存</button>
-  <button className="primary" disabled={busy||shelf.status.running||!(Number.isInteger(v.limit)&&v.limit>0&&v.limit<=30)} onClick={()=>save(true)}><Sparkles size={16}/>保存して取得</button></div>
+  <div className="row wrap discovery-footer"><button className="btn" disabled={invalid} onClick={()=>save(false)}>条件を保存</button>
+  <button className="primary" disabled={invalid} onClick={()=>save(true)}><Sparkles size={16}/>保存して取得</button></div>
  </div></Modal>
 }
-export function News({d,shelf,settings}){
+export function News({d,shelf,settings,subject,select}){
  const {digest:x}=d,r=shelf.status
  return <div className="lib-digest">
  <div className="row between wrap"><strong>{describe(x.config||d.discovery)}</strong><button className="icon" onClick={settings} title="AI新着の条件"><Settings2 size={16}/></button></div>
+ {!!x.groups?.length&&<div className="genre-digest row wrap"><button aria-pressed={!subject} onClick={()=>select('')}>すべて {x.ids.length}</button>
+  {x.groups.map(g=><button key={g.id} aria-pressed={subject===g.id} onClick={()=>select(subject===g.id?'':g.id)}>{g.name} {g.ids.length}</button>)}
+ </div>}
  <small>{x.at?x.start+' 〜 '+x.end+'　AI評価 '+x.rated+'件　PDF '+x.downloaded+'件':'条件を選んで最新の論文を取得できます。'}</small>
  {x.missing?.length>0&&<small>公開PDFを取得できなかった論文 {x.missing.length}件は手元のPDFを指定できます。</small>}
  {x.errors?.length>0&&<small>{x.errors.join('　')}</small>}
- {r.phase&&!r.running&&r.phase!=='完了'&&<small role="status">{r.phase}</small>}
- {!r.running&&<button className="btn" onClick={shelf.start}><RefreshCw size={14}/>今すぐ取得</button>}
+ {r.phase&&!r.running&&r.phase!=='完了'&&r.job!=='classify'&&<small role="status">{r.phase}</small>}
+ {!r.running&&<button className="btn" onClick={()=>shelf.start()}><RefreshCw size={14}/>今すぐ取得</button>}
  </div>
 }

@@ -15,7 +15,7 @@ for platform in sys.argv[1:]:
    run('ditto',electron/'Electron.app',bundle)
    info=bundle/'Contents/Info.plist'
    meta=plistlib.loads(info.read_bytes())
-   meta.update(CFBundleName='Folio',CFBundleDisplayName='Folio',CFBundleExecutable='Folio',CFBundleIdentifier='org.folioreader.desktop',CFBundleShortVersionString='3.2.1',CFBundleVersion='3.2.1',CFBundleIconFile='electron.icns')
+   meta.update(CFBundleName='Folio',CFBundleDisplayName='Folio',CFBundleExecutable='Folio',CFBundleIdentifier='org.folioreader.desktop',CFBundleShortVersionString='3.2.2',CFBundleVersion='3.2.2',CFBundleIconFile='electron.icns')
    info.write_bytes(plistlib.dumps(meta))
    (bundle/'Contents/MacOS/Electron').rename(bundle/'Contents/MacOS/Folio')
    resources=bundle/'Contents/Resources'
@@ -38,7 +38,7 @@ for platform in sys.argv[1:]:
  for pattern in ['Core/*.py','Core/routes.cjs','Core/dist/*','server/*.cjs','dist/Folio.html','README.md','GUIDE.md']:
   for f in Path().glob(pattern):shutil.copy(f,app/f)
  shutil.copy('desktop/main.cjs',app)
- (app/'package.json').write_text(json.dumps(dict(name='folio',productName='Folio',version='3.2.1',main='main.cjs')))
+ (app/'package.json').write_text(json.dumps(dict(name='folio',productName='Folio',version='3.2.2',main='main.cjs')))
  if mac:
   run('codesign','--force','--deep','--sign','-',target/'Folio.app')
   run('codesign','--verify','--deep','--strict',target/'Folio.app')

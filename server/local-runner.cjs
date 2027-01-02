@@ -6,7 +6,7 @@ const path=require('node:path')
 const net=require('node:net')
 const {spawn}=require('node:child_process')
 const {randomBytes}=require('node:crypto')
-const cwd=path.resolve(__dirname,'../engine')
+const cwd=process.env.FOLIO_ENGINE_DIR||path.resolve(__dirname,'../engine')
 const accel=path.join(cwd,'cuda')
 const host='127.0.0.1'
 const win=process.platform==='win32'

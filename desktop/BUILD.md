@@ -25,9 +25,10 @@ mkdir .build
  iconutil -c icns Folio.iconset
 )
 python3 desktop/package.py macOS-arm64 macOS-x64 Windows-x64
+python3 -B -X utf8 tests/genres.py
 node desktop/check.cjs
 node desktop/translation-test.cjs
 python3 desktop/archive.py
 ```
 
-画面テストはApple Silicon Mac向けです。ポート18796を空けてから実行してください。テスト用の文献とプロファイルを .build 内に作成します。配布物は .build/release に出力します。Appleの公証とWindowsのコード署名は含みません。
+画面テストはWindows x64、Apple Silicon Mac、Intel Macに対応しています。別の場所に展開済みの場合は環境変数 FOLIO_TEST_EXE に実行ファイルの絶対パスを指定できます。ポート18796を空けてから実行してください。テスト用の文献とプロファイルを .build 内に作成します。配布物は .build/release に出力します。Appleの公証とWindowsのコード署名は含みません。

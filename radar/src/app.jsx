@@ -24,4 +24,5 @@ createRoot(document.getElementById("root")).render(location.hash.split("?")[0]==
   </div></div></div></Readers>);
 import "./library.css"
 import "./compact.css"
+import "./genres.css"
 

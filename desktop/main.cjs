@@ -23,6 +23,9 @@ else {
    contents.on('will-attach-webview',e=>e.preventDefault())
  })
  app.whenReady().then(async()=>{
+   // Keep downloaded weights outside signed application resources after an update.
+   const portable=path.join(__dirname,'engine')
+   process.env.FOLIO_ENGINE_DIR ||= fs.existsSync(portable)?portable:path.join(app.getPath('userData'),'engine')
    service=require('./server/service.cjs')
    await service.listen()
    session.defaultSession.setPermissionRequestHandler((_,permission,cb)=>cb(permission==='clipboard-sanitized-write'))

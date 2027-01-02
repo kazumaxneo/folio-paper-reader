@@ -22,7 +22,7 @@ const papers=['Ocean','Coast','Lake'].map(title=>{
 fs.writeFileSync(base+'/papers.json',JSON.stringify({papers,pdfs,topics:[['Test','water']],auto:false,background:false,days:365,saved:[],seen:[],notes:{},summaries:{},ratings:{},last:'',errors:[],history:{}}))
 let app,p
 const launch=async()=>{
- app=await _electron.launch({executablePath:build+'/macOS-arm64/Folio.app/Contents/MacOS/Folio',args:['--user-data-dir='+base+'/profile'],env:{...process.env,FOLIO_RADAR_HOME:base},timeout:12000})
+ app=await _electron.launch({executablePath:process.env.FOLIO_TEST_EXE||path.join(build,process.platform==='win32'?'Windows-x64/Folio/Folio.exe':('macOS-'+process.arch+'/Folio.app/Contents/MacOS/Folio')),args:['--user-data-dir='+base+'/profile'],env:{...process.env,FOLIO_RADAR_HOME:base,FOLIO_BATCH_DIR:path.join(base,'editions')},timeout:24000})
  p=await app.firstWindow({timeout:8000})
  p.setDefaultTimeout(7000)
  p.on('pageerror',e=>console.error('pageerror',e.message))

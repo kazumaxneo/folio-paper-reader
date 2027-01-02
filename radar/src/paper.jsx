@@ -4,6 +4,7 @@ import {ReadPaper} from "./readers";
 import {bookId} from './books'
 import {FolioBadges} from './folio-badges'
 import {paperStatus} from './folio-state.mjs'
+import {genreGroups,GenreShelf,GenreBar,GenreTags,GenreDialog,JudgeDialog} from './genres'
 import {Lens} from './lens'
 import {Columns} from './columns'
 import {ReferenceShelf,ReferenceDialog,changeList,ListActions} from './references'
@@ -195,7 +196,7 @@ function Config({ d, save, close }) {
     </Modal>
   );
 }
-function Detail({ p, d, patch, rate, working }) {
+function Detail({ p, d, patch, rate, working, rating, genreTags, ratingLabel }) {
   const [more, details] = useState(false);
   const [note, set] = useState(d.notes[p.uid] || ""),
     [busy, run] = useState(false);
@@ -277,6 +278,7 @@ function Detail({ p, d, patch, rate, working }) {
         {p.oa && <span className="pill mint">Open Access</span>}
       </div>
       <h2>{p.title}</h2>
+      {genreTags}
       <button
         className="paper-toggle"
         aria-expanded={more}
@@ -346,25 +348,25 @@ function Detail({ p, d, patch, rate, working }) {
       <div className="stack ai-rating">
         <div className="row between">
           <h3>
-            AI 関連度　
-            {d.ratings?.[id] ? d.ratings[id].score + " / 100" : "未評価"}
+            {ratingLabel||"AI 関連度"}{" "}
+            {rating ? rating.score + " / 100" : "未評価"}
           </h3>
         </div>
-        {d.ratings?.[id] && (
+        {rating && (
           <div className="meta">
-            {d.ratings[id].why}
-            {d.ratings[id].source && (
+            {rating.why}
+            {rating.source && (
               <div className="supportquote">
                 <small>照合用の原文</small>
                 <br />
-                {d.ratings[id].source}
+                {rating.source}
               </div>
             )}
           </div>
         )}
       </div>
-      <details open>
-        <summary>語句の一致度 {p.score} / 100</summary>
+      {!!p.topics.length&&<details open>
+        <summary>テーマの一致度 {p.score} / 100</summary>
         <p className="hint">
           タイトル一致　{p.ti.join("、") || "なし"}
           <br />
@@ -372,7 +374,7 @@ function Detail({ p, d, patch, rate, working }) {
           <br />
           語句の一致に基づく目安です。
         </p>
-      </details>
+      </details>}
       <details open>
         <summary>Abstract</summary>
         <p className="abstract">{p.abstract || "抄録の登録がありません。"}</p>
@@ -428,14 +430,18 @@ export default function Paper() {
   const [folder,selectFolder]=useState(saved.folder??''),[panel,display]=useState(null),[chosen,select]=useState(Array.isArray(saved.chosen)?saved.chosen:[])
   const [period,month]=useState(saved.period??''),[layout,arrange]=useState(saved.layout||localStorage.getItem('radar:layout')||'list')
   const [only,limit]=useState(saved.only??'any')
-  const [thin,weight]=useState(localStorage.getItem('radar:weight32')||'bold')
+  const [thin,weight]=useState(localStorage.getItem('radar:weight32')||localStorage.getItem('radar:weight')||'bold')
   const [listSize,resize]=useState(()=>Math.min(24,Math.max(12,Number(localStorage.getItem('radar:listSize'))||15)))
   function sizeTo(n){resize(n);localStorage.setItem('radar:listSize',String(n))}
+  const [source,filterSource]=useState(saved.source||''),[resultGroup,selectResult]=useState(saved.resultGroup||'')
+  const manage=(opts={})=>display({type:'genres',...opts})
+  const news=genreId=>display({type:'news',genreId})
   function jump(target,param=''){
-    filter({});navigate('feed');choose(target==='theme'?'all':target)
-    selectFolder((target==='folder'||target==='manuscript')?param:'');pick(target==='theme'?param:'')
+    filter({});filterSource("");selectResult("");navigate('feed');choose(target==='theme'?'all':target)
+    selectFolder(['folder','manuscript','genre'].includes(target)?param:'');pick(target==='theme'?param:'')
     month(target==='read'&&param!==shelf.month?param:'');search('');toggle(false);limit('any');go(0);open('')
     if(target==='digest')order('digest')
+    else if(target==='genre')order('new')
     else if(target==='manuscript')order('reference')
     else if(sort==='digest'||sort==='reference')order('rel')
     if(target!=='all'&&!['list','year'].includes(layout))arrange('list')
@@ -504,6 +510,11 @@ export default function Paper() {
     }
   }
   async function rate(batch) {
+    if(subjectResults&&!ratingGenre){notice('新着の一覧で判定するジャンルを1つ選択してください。');return}
+    if(ratingGenre){
+      await shelf.classify(ratingGenre.id,batch.map(p=>p.uid),view==='digest'?(d.digest.config.threshold||60):60)
+      return
+    }
     rating("評価中…");
     let i = 0;
     try {
@@ -548,18 +559,41 @@ export default function Paper() {
       rating("");
     }
   }
+  const genres=useMemo(()=>genreGroups(d),[d?.genres,d?.genreIndex])
+  const paperGenres=paper=>genres.filter(g=>g.members.has(paper.uid))
   const all=useMemo(()=>d?.papers.map(a=>{
     const p=score(a,d)
+    p.genreNames=paperGenres(p).map(g=>g.name)
     p.cache=d.pdfs[p.uid]
     p.progress=shelf.progress[bookId(p)]
     p.available=!!(p.cache||p.progress?.book||p.progress?.queued)
     p.work=paperStatus(p.progress)
     p.results=!!(p.progress?.translations||p.progress?.figures)
     return p
-  })||[],[d,shelf.progress])
+  })||[],[d,shelf.progress,genres])
   const live=all
   const {manual,themes}=useMemo(()=>collections(d,all),[d,all])
-  const current=manual.find(c=>c.id===folder)
+  const genre=view==='genre'?genres.find(g=>g.id===folder):null
+  const batch=d?.digest.groups?.find(g=>g.id===resultGroup)
+  const genreScores=useMemo(()=>{
+   const scores=new Map()
+   if(view==='digest')for(const group of (batch?[batch]:d?.digest.groups||[])){
+    for(const [uid,v] of Object.entries(group.scores)){
+     if(!scores.has(uid)||scores.get(uid).score<v.score)scores.set(uid,{...v,why:group.name+'　'+v.why})
+    }
+   }
+   return scores
+  },[view,batch,d?.digest.groups])
+  const subjectResults=view==='digest'&&d?.digest.groups?.length
+  const ratingGenre=genre||(subjectResults?genres.find(g=>g.id===(batch?.id||(d.digest.groups.length===1?d.digest.groups[0].id:''))):null)
+  const review=p=>ratingGenre?.decisions?.[p.uid]||genreScores.get(p.uid)||(!genre&&!subjectResults?d.ratings?.[p.uid]:null)
+  const digestAt=useRef(saved.digestAt)
+  useEffect(()=>{
+    if(!d)return
+    if(resultGroup&&(!batch||digestAt.current!==d.digest.at))selectResult('')
+    digestAt.current=d.digest.at
+  },[d,batch,resultGroup])
+  const current=view==='folder'?manual.find(c=>c.id===folder):null
   const byUid=new Map(all.map(p=>[p.uid,p]))
   const lists=d?.manuscripts||[]
   const manuscript=view==='manuscript'?lists.find(m=>m.id===folder):null
@@ -568,12 +602,12 @@ export default function Paper() {
   const addReferences=ids=>display({type:'reference',ids,pick:true})
   const digestIds=new Map((d?.digest.ids||[]).map((id,i)=>[id,i]))
   const groups={
-    manuscript:sources,all,unread:all.filter(p=>!d.seen.includes(p.uid)),saved:all.filter(p=>d.saved.includes(p.uid)||d.notes[p.uid]),
+    genre:all.filter(p=>genre?.members.has(p.uid)),manuscript:sources,all,unread:all.filter(p=>!d.seen.includes(p.uid)),saved:all.filter(p=>d.saved.includes(p.uid)||d.notes[p.uid]),
     tool:all.filter(p=>p.tool),read:all.filter(p=>readIn(d,p.uid,period||shelf.month)),
     pdf:all.filter(p=>p.available),results:all.filter(p=>p.results),digest:all.filter(p=>digestIds.has(p.uid)),
     folder:all.filter(p=>current?.members.has(p.uid))
   }
-  const title=topic||manuscript?.name||current?.name||(view==='read'&&period?period+' の読了':views.find(v=>v[0]===view)?.[1])||'文献'
+  const title=topic||genre?.name||manuscript?.name||current?.name||(view==='read'&&period?period+' の読了':views.find(v=>v[0]===view)?.[1])||'文献'
   const categories=p=>manual.filter(g=>g.members.has(p.uid))
   const picked=new Set(chosen)
   const selected=chosen.map(id=>byUid.get(id)).filter(Boolean)
@@ -588,9 +622,11 @@ export default function Paper() {
     .filter(
       (p) =>
         matches(p,fields) && (!oa || p.oa) &&
+        (!genre||!source||genre.origin[p.uid]===source) &&
+        (view!=='digest'||!batch||batch.ids.includes(p.uid)) &&
         (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='active'&&p.work.live)||(only==='pending'&&p.work.waiting)||(only==='partial'&&p.work.partial)||(only==='complete'&&p.work.finished)||(only==='readyText'&&p.work.tx.style==='done')||(only==='readyArt'&&p.work.pic.style==='done')||(only==='unfiled'&&!categories(p).length)) &&
         (!topic || p.topics.includes(topic)) &&
-        [p.title, p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name)]
+        [p.title, p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name),...p.genreNames]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()),
@@ -598,8 +634,8 @@ export default function Paper() {
     .sort(
       (a, b) =>
         (sort==='abc'?a.title.localeCompare(b.title,'en',{sensitivity:'base',numeric:true}):sort==='old'?a.date.localeCompare(b.date):sort==="reference"?refIndex.get(a.uid)-refIndex.get(b.uid):sort==="digest"?digestIds.get(a.uid)-digestIds.get(b.uid):sort === "ai"
-          ? (d.ratings?.[b.uid]?.score ?? -1) -
-            (d.ratings?.[a.uid]?.score ?? -1)
+          ? (review(b)?.score ?? -1) -
+            (review(a)?.score ?? -1)
           : sort === "rel"
             ? b.score - a.score
             : 0) ||
@@ -607,7 +643,7 @@ export default function Paper() {
         a.title.localeCompare(b.title),
     );
   const start = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
-  const sections=layout==='list'?null:layout==='year'?years(rows,sort==='old'):makeSections(rows,layout==='theme'?themes:manual)
+  const sections=layout==='list'?null:layout==='year'?years(rows,sort==='old'):makeSections(rows,layout==='genre'?genres:layout==='theme'?themes:manual)
   const shown=sections?rows:rows.slice(start*PAGE_SIZE,(start+1)*PAGE_SIZE)
   const p =
     (view === "unread" && id && live.find((item) => item.uid === id)) ||
@@ -616,17 +652,17 @@ export default function Paper() {
   const mounted=useRef(false)
   useEffect(()=>{
     if(!d)return
-    if((view==='manuscript'&&!manuscript)||(view==='folder'&&!current)||(topic&&!themes.some(g=>g.name===topic))){jump('all');return}
-    localStorage.setItem('folio:library32',JSON.stringify({view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen}))
-  },[d,view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen])
+    if((view==='genre'&&!genre)||(view==='manuscript'&&!manuscript)||(view==='folder'&&!current)||(topic&&!themes.some(g=>g.name===topic))){jump('all');return}
+    localStorage.setItem('folio:library32',JSON.stringify({view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen,source,resultGroup,digestAt:d.digest.at}))
+  },[d,view,folder,topic,q,fields,sort,oa,layout,only,id,page,period,chosen,source,resultGroup])
   useEffect(() => {
     if(!mounted.current){mounted.current=true;return}
     go(0);
     open("");
-  }, [topic, view, q, sort, oa, folder, period, layout, only, fields]);
+  }, [topic, view, q, sort, oa, folder, period, layout, only, fields, source, resultGroup]);
   useEffect(() => {
     list.current?.scrollTo(0, 0);
-  }, [start, topic, view, q, sort, oa, folder, period, layout, only, fields]);
+  }, [start, topic, view, q, sort, oa, folder, period, layout, only, fields, source, resultGroup]);
   function output() {
     csv(
       "PaperRadar.csv",
@@ -639,10 +675,11 @@ export default function Paper() {
         doi: p.doi,
         url: p.url,
         keyword_score: p.score,
-        AI_score: d.ratings?.[p.uid]?.score ?? "",
-        AI_reason: d.ratings?.[p.uid]?.why || "",
-        source: d.ratings?.[p.uid]?.source || "",
+        AI_score: review(p)?.score ?? "",
+        AI_reason: review(p)?.why || "",
+        source: review(p)?.source || "",
         topic: p.topics.join("; "),
+        genres: p.genreNames.join("; "),
         categories: categories(p).map(c=>c.name).join("; "),
         read_dates:(d.readingLog[p.uid]||[]).join("; "),
         pdf:p.available?"PDF":"",
@@ -688,6 +725,7 @@ export default function Paper() {
     setMenu(menuAt(e,{title:ids.length>1?ids.length+' 件の文献':a.title,actions:[
      ids.length===1&&['文献情報を編集…',()=>display({type:'record',item:a})],
      ['原稿に追加…',()=>addReferences(ids)],
+     ['ジャンルを整理…',()=>manage({ids})],
      ['カテゴリーを編集…',()=>display({type:'folders',ids})],
      ['RIS で書き出し',()=>download(items,'Folio')],
      ['BibTeX で書き出し',()=>download(items,'Folio','bib')],
@@ -698,8 +736,8 @@ export default function Paper() {
   function entry(a){
    const first=(a.authors||'').split(/[,;，；]/)[0].trim().replace(/\.$/,'')||'著者不明'
    const year=String(a.pubYear||a.date||'').match(/^\d{4}/)?.[0]||'年不明'
-   const tags=[...categories(a).map(c=>c.name),...a.topics]
-   const rating=d.ratings?.[a.uid]
+   const tags=[...new Set([...a.genreNames,...categories(a).map(c=>c.name),...a.topics])]
+   const rating=review(a)
    const done=shelf.readIds.has(a.uid),selected=p?.uid===a.uid
    return (<article
                   tabIndex={0}
@@ -728,8 +766,8 @@ export default function Paper() {
                      <span className="paper-author cut" title={'筆頭著者　'+first}>{first}</span>
                      <time title={'出版年　'+year+'　初回公開 '+a.date}>{year}</time>
                      <span className="paper-journal cut" title={a.journal}>{a.journal}</span>
-                     <span className="paper-score" title="検索語との一致度">一致 {a.score}</span>
-                     {rating&&<span className="paper-score">AI {rating.score}</span>}
+                     {genre?<span className="paper-score">{({keyword:'検索語',manual:'手動',ai:'AI判定'})[genre.origin[a.uid]]}</span>:!!a.topics.length&&<span className="paper-score" title="ウォッチテーマの検索語との一致度">一致 {a.score}</span>}
+                     {rating&&<span className="paper-score" title={rating.why}>AI {rating.score}</span>}
                      {done&&<span className="pill mint"><CheckCheck size={12}/>読了</span>}
                      {a.available&&<span className="pill pdf-label">PDF</span>}
                      {a.oa&&<span className="pill mint">OA</span>}
@@ -761,6 +799,10 @@ export default function Paper() {
           <p>
             検索結果に30点、タイトルに語句を含むと35点、抄録だけに一致する語句があれば15点、一致語ごとに10点（最大20点）、2つ目以降のテーマごとに10点を加え、100点を上限とします。ブログ候補はソフトウェア関連語による自動分類です。
           </p>
+          <h3>ジャンルで探す</h3>
+          <p>左の「ジャンル」で分野を検索し、ピンでよく使う分野を固定できます。＋で好きなジャンルや検索語を追加します。既存文献にも条件が反映され、複数の分類に対応します。「ジャンル別」では未分類の文献も表示します。</p>
+          <p>論文をジャンルへドラッグするか、論文の「ジャンル」から手動で登録・除外します。「自動に戻す」でキーワードとAIの判定を再び使います。ジャンル内の「蔵書をAI判定」で手元の論文も判定できます。</p>
+          <p>「AI新着」からジャンルを複数選び、期間と各ジャンルの取得上限を設定します。「AIで分野を判定」は候補をローカルAIで評価し、設定した下限以上だけを取得します。キーワードを含まない論文を探すには候補の検索元をウォッチテーマにします。</p>
           <h3>整理と読了</h3><p>「カテゴリー」の＋でグループを作れます。複数の論文にチェックを入れて「分類」から追加できます。左のカテゴリーへのドラッグにも対応しています。「カテゴリー別」「テーマ別」では複数に属する論文が各見出しに表示されます。合計と選択は重複を除きます。</p>
           <p>「読了にする」で今月の読了数に加算されます。グラフの月を押すとその月に読んだ論文が開きます。設定から目標を調整できます。</p>
           <h3>AI新着と一括翻訳</h3><p>「AI新着」で期間や上限を設定し、取得した論文を選択して右の「全文翻訳」で選択した論文だけを順番に翻訳できます。作図も含める場合は「バッチ設定へ」を押します。既存の待機分と一緒に登録されるため、Folioの開始ボタンを押す前に対象とモデルを確認してください。</p>
@@ -811,7 +853,7 @@ export default function Paper() {
               </>
             )}
           </button>
-          <button className="primary lib-ai" disabled={!d} onClick={()=>display({type:"news"})}><Sparkles/>AI新着</button>
+          <button className="primary lib-ai" disabled={!d} onClick={()=>news(d.discovery.genreIds?.length?undefined:genre?.id)}><Sparkles/>AI新着</button>
         </>
       }
     >
@@ -838,6 +880,8 @@ export default function Paper() {
                 <small>{k==="read"?shelf.readIds.size:groups[k].length}</small>
               </button>
             ))}
+            <hr className="rule" />
+            <GenreShelf genres={genres} active={genre?.id} manage={manage} jump={jump} change={shelf.change} dragging={dragging}/>
             <hr className="rule" />
             <div className="row between"><h4>カテゴリー</h4><button className="icon" title="カテゴリー管理" onClick={()=>display({type:'folders',ids:chosen})}><Plus/></button></div>
             {manual.map(g=><button key={g.id} onKeyDown={async e=>{if(['Delete','Backspace'].includes(e.key)){e.preventDefault();if(confirm('「'+g.name+'」を削除しますか？ 文献は残ります。')&&await shelf.change('collection',{action:'delete',id:g.id})&&folder===g.id)jump('all')}}} onDoubleClick={()=>display({type:'folders',item:g,ids:[]})} onContextMenu={e=>groupContext(e,g,'collection')} className={'nav '+(g.id===folder?'on':'')} title="ここに論文をドロップして分類" onDragOver={e=>{if(dragging.current){e.preventDefault();e.dataTransfer.dropEffect="copy";e.currentTarget.classList.add("file-hover")}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.classList.remove("file-hover")}} onDrop={e=>fileInto(e,g)} onClick={()=>jump('folder',g.id)}>
@@ -901,7 +945,8 @@ export default function Paper() {
               <div className="row">
                 <button
                   className="btn"
-                  disabled={!!working || !rows.length || busy}
+                  disabled={!!working || !rows.length || busy || shelf.status.running || (!!subjectResults&&!ratingGenre)}
+                  title={subjectResults&&!ratingGenre?'判定するジャンルを1つ選択してください。':undefined}
                   onClick={() => rate(rows.slice(0, 5))}
                 >
                   {working ? (
@@ -909,7 +954,7 @@ export default function Paper() {
                   ) : (
                     <>
                       <Sparkles />
-                      先頭5件をAI評価
+                      {ratingGenre?'先頭5件を分野判定':'先頭5件をAI評価'}
                     </>
                   )}
                 </button>
@@ -929,16 +974,17 @@ export default function Paper() {
                 </Menu>
               </div>
             </div>
+            {genre&&<GenreBar g={genre} filter={source} setFilter={filterSource} news={()=>news(genre.id)} edit={()=>manage({id:genre.id})} judge={()=>display({type:'judge'})}/>}
             {manuscript&&<ListActions list={manuscript} items={sources}/>}
             {shelf.status.running&&<div className="lib-running row"><Busy text={shelf.status.phase}/><small>{shelf.status.total?shelf.status.done+' / '+shelf.status.total:''}</small><span className="grow"/><button className="btn" onClick={shelf.stop}>停止</button></div>}
-            {view==='digest'&&<News d={d} shelf={shelf} settings={()=>display({type:'news'})}/>}
+            {view==='digest'&&<News d={d} shelf={shelf} subject={batch?.id} select={selectResult} settings={()=>news()}/>}
             <div className="row filters wrap">
               <label className="search grow">
                 <Search size={16} />
                 <input
                   value={q}
                   onChange={(e) => search(e.target.value)}
-                  placeholder="タイトル・抄録・著者・年を検索"
+                  placeholder="タイトル・抄録・著者・ジャンルを検索"
                 />
               </label>
               <label className="check">
@@ -967,7 +1013,7 @@ export default function Paper() {
             <div className="lib-tools row wrap">
              <label className="check" title="全ページの検索結果を選択"><input type="checkbox" disabled={!rows.length} checked={checked(rows)} onChange={()=>mark(rows)}/>全件</label>
              <select aria-label="表示のまとめ方" value={layout} onChange={e=>{arrange(e.target.value);localStorage.setItem('radar:layout',e.target.value)}}>
-              <option value="list">一覧表示</option><option value="year">出版年別</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
+              <option value="list">一覧表示</option><option value="year">出版年別</option><option value="genre">ジャンル別</option><option value="category">カテゴリー別</option><option value="theme">テーマ別</option>
              </select>
              <select aria-label="保存状態" value={only} onChange={e=>limit(e.target.value)}>
               <option value="any">すべての状態</option><option value="active">処理中</option><option value="pending">一括処理待ち</option><option value="partial">途中・要確認</option><option value="readyText">翻訳完了</option><option value="readyArt">図解完了</option><option value="complete">すべて完了</option><option value="pdf">PDFあり</option><option value="missing">PDFなし</option><option value="todo">訳文・図解なし</option><option value="translated">訳文あり</option><option value="art">図解あり</option><option value="unfiled">未分類</option>
@@ -983,7 +1029,7 @@ export default function Paper() {
               <option value="bold">太字</option><option value="light">細字</option><option value="regular">標準</option>
              </select>
             </div>
-            <BatchBar papers={selected} reference={()=>addReferences(chosen)} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
+            <BatchBar papers={selected} genre={()=>manage({ids:chosen})} reference={()=>addReferences(chosen)} clear={clear} organize={()=>display({type:'folders',ids:chosen})} shelf={shelf}/>
             {(d.errors.length > 0 || err) && (
               <p className="hint error">{err || d.errors.join(" ")}</p>
             )}
@@ -1015,7 +1061,7 @@ export default function Paper() {
           </section>
           <aside className="pane scroll reading" id="paper-details">
             <TranslatePanel papers={selected} current={p}/>
-            <Metrics d={d} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
+            <Metrics d={d} genres={genres} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
             {p&&<div className="lib-file-actions row wrap">
              <button aria-pressed={shelf.readIds.has(p.uid)} onClick={()=>shelf.mark([p.uid],!shelf.readIds.has(p.uid))}><CheckCheck size={16}/>{shelf.readIds.has(p.uid)?'今月読了済み':'読了にする'}</button>
              <button onClick={()=>display({type:'folders',ids:[p.uid]})}><FolderPlus size={15}/>分類{categories(p).length?' '+categories(p).length:''}</button>
@@ -1032,6 +1078,9 @@ export default function Paper() {
                 patch={patch}
                 rate={rate}
                 working={working}
+                rating={review(p)}
+                ratingLabel={ratingGenre?'AI判定 · '+ratingGenre.name:subjectResults?'AI分野判定':''}
+                genreTags={<GenreTags paper={p} groups={paperGenres(p)} manage={manage} jump={jump}/>}
               />
             ) : (
               <div className="empty">
@@ -1044,7 +1093,9 @@ export default function Paper() {
           {menu&&<Actions menu={menu} close={()=>setMenu(null)}/>}
           {panel?.type==='reference'&&<ReferenceDialog panel={panel} lists={lists} change={shelf.change} close={()=>display(null)} deleted={id=>{if(manuscript?.id===id)jump('all')}}/>}
           {panel?.type==='folders'&&<Folders item={panel.item} d={d} ids={panel.ids} change={shelf.change} close={()=>display(null)} jump={id=>id?jump('folder',id):jump('all')}/>}
-          {panel?.type==='news'&&<Discovery d={d} shelf={shelf} close={()=>display(null)} jump={()=>jump('digest')}/>}
+          {panel?.type==='genres'&&<GenreDialog panel={panel} genres={genres} shelf={shelf} active={genre?.id} jump={jump} close={()=>display(null)} news={news}/>}
+          {panel?.type==='judge'&&genre&&<JudgeDialog g={genre} chosen={chosen} all={all} shelf={shelf} close={()=>display(null)}/>}
+          {panel?.type==='news'&&<Discovery genreId={panel.genreId} d={d} shelf={shelf} close={()=>display(null)} jump={()=>jump('digest')}/>}
           {settings && <Config d={d} close={() => edit(false)} save={update} />}
         </main>
       )}

@@ -1,7 +1,7 @@
 """Paper Radar collections and reading history. All edits share papers.LOCK."""
 import datetime as dt
 import uuid
-import papers
+import papers, genres
 
 def defaults(d):
     d.setdefault('collections', [])
@@ -14,7 +14,7 @@ def defaults(d):
         'topic':'', 'period':'month', 'limit':10, 'oa':False,
         'pdf':True, 'rank':'new', 'ai':True, 'every':1 if d.get('auto') else 0,
     })
-    return d
+    return genres.defaults(d)
 
 def settings(d, v):
     topic = v['topic']
@@ -25,8 +25,10 @@ def settings(d, v):
     n = int(v['limit'])
     if not 1 <= n <= 30:
         raise ValueError('取得上限は1〜30件です。')
+    filters=genres.settings(d,v)
+    if filters and filters['source']=='genre': topic=''
     d['discovery'] = dict(topic=topic, period=v['period'], limit=n, every=int(v['every']),
-                          oa=bool(v['oa']), pdf=bool(v['pdf']), ai=bool(v['ai']) or v['rank']=='ai', rank=v['rank'])
+                          oa=bool(v['oa']), pdf=bool(v['pdf']), ai=bool(v['ai']) or v['rank']=='ai' or filters.get('method')=='ai', rank=v['rank'],**filters)
 
 def edit(d, body):
     op=body['op']
@@ -34,7 +36,9 @@ def edit(d, body):
     ids=list(dict.fromkeys(body.get('ids',[])))
     if not set(ids)<=known:
         raise ValueError('文献一覧を再読み込みしてください。')
-    if op=='reading':
+    if op=='genre':
+        genres.edit(d,body,ids)
+    elif op=='reading':
         today=dt.date.today().isoformat()
         for uid in ids:
             dates=d['readingLog'].get(uid,[])
@@ -54,7 +58,12 @@ def edit(d, body):
             raise ValueError('出版年は西暦4桁で入力してください。')
         if not values.get('title','ok') or any(len(v)>50000 for v in values.values()):
             raise ValueError('タイトルと入力内容を確認してください。')
-        d.setdefault('fieldEdits',{}).setdefault(ids[0],{}).update(values)
+        uid=ids[0]
+        record=next(p for p in d['papers'] if p['uid']==uid)
+        if any(key in values and values[key]!=record.get(key,'') for key in ('title','abstract')):
+            for genre in d['genres']:
+                genre['decisions'].pop(uid,None)
+        d.setdefault('fieldEdits',{}).setdefault(uid,{}).update(values)
     elif op=='goal':
         n=int(body['value'])
         if not 1<=n<=999: raise ValueError('目標は1〜999本です。')

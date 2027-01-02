@@ -6,8 +6,14 @@ out.mkdir(exist_ok=True)
 def archive(platform):
     mac=platform.startswith('macOS')
     folder=Path('.build')/platform/('Folio.app' if mac else 'Folio')
-    archive=out/('Folio-3.2.1-'+platform+'.zip')
-    subprocess.run(['ditto','-c','-k','--norsrc','--keepParent',folder,archive],check=True)
+    archive=out/('Folio-3.2.2-'+platform+'.zip')
+    if mac:
+        subprocess.run(['ditto','-c','-k','--norsrc','--keepParent',folder,archive],check=True)
+    else:
+        # Explicit UTF-8 filenames so Explorer preserves the Word template directory.
+        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+            for f in sorted(folder.rglob('*')):
+                if f.is_file():z.write(f,f.relative_to(folder.parent).as_posix())
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
         names=z.namelist()
@@ -17,7 +23,10 @@ def archive(platform):
                 data=z.read(name)
                 assert name.endswith('/certifi/cacert.pem') and b'BEGIN CERTIFICATE' in data and b'PRIVATE KEY' not in data
         prefix='Folio.app/Contents/Resources/app/' if mac else 'Folio/resources/app/'
-        assert json.loads(z.read(prefix+'package.json'))['version']=='3.2.1'
+        if not mac:
+            assert z.read(prefix+'Word連携/PaperRadar.dotm')==Path('Word連携/PaperRadar.dotm').read_bytes()
+            assert z.read(prefix+'Word連携/引用の見本.docx')==Path('Word連携/引用の見本.docx').read_bytes()
+        assert json.loads(z.read(prefix+'package.json'))['version']=='3.2.2'
         assert z.read(prefix+'Core/dist/radar.js')==Path('Core/dist/radar.js').read_bytes()
         assert z.read(prefix+'main.cjs')==Path('desktop/main.cjs').read_bytes()
         assert ('Folio.app/Contents/MacOS/Folio' if mac else 'Folio/Folio.exe') in names

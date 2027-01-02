@@ -3,7 +3,7 @@
 import os, subprocess, time, json, threading, socket, secrets, urllib.request
 from pathlib import Path
 
-ENGINE = Path(__file__).resolve().parent.parent / "engine"
+ENGINE = Path(os.environ.get("FOLIO_ENGINE_DIR") or Path(__file__).resolve().parent.parent / "engine")
 gate = threading.RLock()
 proc = None
 used = 0
@@ -86,7 +86,7 @@ def startup():
                 time.sleep(0.3)
         stop()
     raise ValueError(
-        "ローカルAIの読み込みに失敗しました。空きメモリと Core/engine を確認してください。"
+        "ローカルAIの読み込みに失敗しました。空きメモリとモデル設定を確認してください。"
     )
 
 
