@@ -182,6 +182,19 @@ def refresh(only=None):
                         )
                         + "）。前回の結果を保持しています。"
                     )
+        # The independent daily update must not import PDF-less papers behind
+        # the discovery filter. Never remove or hide existing library records.
+        required=d['discovery']['pdfOnly']
+        ready={}
+        if required:
+            import pdf_cache
+            known={p['uid'] for p in d['papers']}
+            candidates={p['uid']:p for batch in batches.values() for p in batch
+                        if p['uid'] not in known and pdf_cache.possible(p)}
+            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+                for uid,record in zip(candidates,pool.map(pdf_cache.fetch,candidates.values())):
+                    if record: ready[uid]=record
+
         with LOCK:
             d = load()
 
@@ -191,12 +204,15 @@ def refresh(only=None):
                 d["history"][k] = now
                 for p in ps:
                     old = byid.get(p["uid"])
+                    if not old and (required or d['discovery']['pdfOnly']) and p['uid'] not in ready:
+                        continue
                     if old:
                         p["topics"] = list(dict.fromkeys(old["topics"] + p["topics"]))
                         p["added"] = old.get("added", now)
                     else:
                         p["added"] = now
                     byid[p["uid"]] = p
+            d['pdfs'].update(ready)
             if batches and not only and not errors:
                 d["last"] = now
             d["errors"] = errors

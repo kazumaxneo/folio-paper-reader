@@ -1,7 +1,9 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {BookOpen,CalendarRange,ChartNoAxesGantt,ChevronRight,Hand,Maximize2,Minimize2,Minus,Orbit,Plus,RotateCcw,Scan,X} from 'lucide-react'
-import {author,year,tone,route,why,heading,strokeScale} from './graph-metrics.mjs'
+import {author,year,tone,route,why,heading,strokeScale,strokes,factors} from './graph-metrics.mjs'
 import {layoutFor,fitScene,placed,curve,clamp,zoomAt,pivot} from './graph-layout.mjs'
+
+import {pdfText,hasPDF} from './graph-data.mjs'
 
 const layouts=[['orbit',Orbit,'放射状'],['rank',ChartNoAxesGantt,'強い順'],['time',CalendarRange,'年表']]
 const blank={moved:{},camera:null}
@@ -21,7 +23,7 @@ function fit(text,width,size=13,weight=570){
   return t.join('')+'…'
 }
 
-function RelationNote({node,anchor,camera,root,seed,sticky,onClose,onDetails,size}){
+function RelationNote({node,factor,anchor,camera,root,seed,sticky,onClose,onDetails,size}){
   const it=node?.item
   const title=it?it.paper.title:seed.title
   const w=Math.min(322,size.w-18)
@@ -51,14 +53,15 @@ function RelationNote({node,anchor,camera,root,seed,sticky,onClose,onDetails,siz
     }
   }
   const {x,y}=options.sort((a,b)=>a.cost-b.cost)[0]
-  return <section ref={ref} className={'pg-note'+(sticky?' pinned':'')} style={{left:x,top:y,width:w,'--link':it?tone(it):'#374d77'}}
+  return <section ref={ref} className={'pg-note'+(sticky?' pinned':'')} style={{left:x,top:y,width:w,'--link':factor?.color||(it?tone(it):'#374d77')}}
     role={sticky?'region':'tooltip'} aria-label={it?'つながりの説明':'起点の情報'}>
-    <div><strong>{it?route(it):'JSPaper'}</strong>
+    <div><strong>{factor?factor.name+' '+factor.text:it?route(it):'JSPaper'}</strong>
       {it&&<b>{it.ai?'関連度':'暫定'} {it.score??'–'}</b>}
       {sticky&&<button aria-label="吹き出しを閉じる" onClick={onClose}><X/></button>}</div>
+    {it?.source&&<small className="pg-from">{author(it.base)} · {year(it.base)} からのつながり</small>}
     <h4 title={title}>{title}</h4>
     <p>{it?why(it):[seed.authors,seed.journal,year(seed)].filter(Boolean).join(' · ')}</p>
-    {sticky&&it&&<button className="pg-detail" onClick={()=>{onClose();onDetails(node.uid)}}>詳しく見る<ChevronRight/></button>}
+    {sticky&&it&&<button className="pg-detail" onClick={()=>{onClose();onDetails(node.uid,"details",it.pair,factor?.id)}}>詳しく見る<ChevronRight/></button>}
   </section>
 }
 
@@ -70,25 +73,25 @@ function GraphNode({node,active,hover,judging,bind}){
   const top=upright?(axis<0?-70:25):-22
   const strong=active||hover
   const who=author(it.paper)
-  const meta=fit([rank?'#'+rank:null,...(axis?[year(it.paper),who]:[who,year(it.paper)]),it.paper.oa?'OA':null,it.saved?'✓':null].filter(Boolean).join('  ·  '),width-10,11.5,500)
+  const meta=fit([rank?'#'+rank:null,axis?year(it.paper):who,axis?who:year(it.paper)].filter(Boolean).join(' · '),width-87,11.5,500)
   const head=fit(heading(it),width-9,13,610)
   const align=upright?'middle':side<0?'end':'start'
   const tx=upright?0:side*32
   return <g transform={'translate('+x+' '+y+')'} className={'rm-dot'+(strong?' active':'')} {...bind(node.uid,'node')}
-    aria-label={label(it)} aria-pressed={active} style={{'--link':color}}>
+    aria-label={label(it)+"　"+pdfText(it.pdf)} aria-pressed={active} style={{'--link':color}}>
     <rect x={Math.min(left,-22)} y={Math.min(top,-22)} width={upright?width:width+47}
       height={upright?94:44} fill="transparent"/>
-    <rect className="pg-label" x={left} y={top} width={width} height="44" rx="10" fill={strong||upright?'#fff':'transparent'}/>
+    <rect className="pg-label" x={left} y={top} width={width} height="44" rx="10" fill={strong||upright?'#fff':'#f8faff'}/>
     <circle r="22" className="pg-ring" fill={color} stroke={color} strokeWidth="1.3"/>
     <circle r="17.5" fill={strong?color:'white'} stroke={color} strokeWidth={strong?2.3:1.9}/>
     {judging&&<circle r="3.8" cx="14" cy="-13" stroke="white" strokeWidth="1.7" fill={color}/>}
     <text textAnchor="middle" y="4.5" fontSize={it.ai?13.5:12} fill={strong?'white':color} fontWeight="730">{display(it)}</text>
     <text textAnchor={align} x={tx} y={top+18} fontSize="13" fontWeight="610" fill={strong?color:'#223351'}>{head}</text>
-    <text textAnchor={align} x={tx} y={top+35} fontSize="11.5" fontWeight="500" fill="#566984">{meta}</text>
+    <text textAnchor={align} x={tx} y={top+35} fontSize="11.5" fontWeight="500" fill="#566984">{meta}<tspan fill={hasPDF(it.pdf)?'#007460':'#68758b'} fontSize="10.5" fontWeight={hasPDF(it.pdf)?640:460}>　{pdfText(it.pdf)}</tspan></text>
   </g>
 }
 
-export function MapView({graph,items,selected,onPick,judging,profile,workspace,threshold,filter,small,wide,expand}){
+export function MapView({graph,items,links,selected,pair,lines,setLines,weight,setWeight,onPick,judging,profile,workspace,threshold,filter,small,wide,expand}){
   const host=useRef(),svg=useRef()
   const [size,resize]=useState({w:900,h:540})
   const [mode,arrange]=useState(workspace.mode||'orbit')
@@ -103,16 +106,24 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
   const {nodes,root}=scene
   const home=fitScene(placed(geometry,{}),w,h)
   const camera=custom.camera||home
-  const edges=nodes.map(n=>({...n,...curve(mode,root,n)}))
-  const stroke=strokeScale(items)
-  const selectedUid=pinned?.uid||selected
-  const marked=hover||selectedUid
+  const positions=new Map(nodes.map(n=>[n.uid,n]))
+  const edges=links.map(it=>{
+    const n=positions.get(it.paper.uid),base=it.source?positions.get(it.source):root
+    const target={...n,item:it}
+    const dx=n.x-base.x,dy=n.y-base.y,len=Math.hypot(dx,dy)||1
+    return {...target,...curve(mode,base,target),nx:-dy/len,ny:dx/len}
+  })
+  const [emphasis,emphasize]=useState('')
+  const stroke=strokeScale(links)
+  const byPair=new Map(edges.map(n=>[n.item.pair,n]))
+  const selectedUid=selected
+  const marked=hover||pair
   const hintTarget=pinned||hint
-  const note=hintTarget&&(isRoot(hintTarget.uid)?root:edges.find(e=>e.uid===hintTarget.uid))
+  const note=hintTarget&&(isRoot(hintTarget.uid)?root:hintTarget.type==='edge'?byPair.get(hintTarget.uid):positions.get(hintTarget.uid))
   const centerOf={x:w/2,y:h/2}
 
   function change(obj){
-    const next={...current.current.custom,...obj}
+    const next={...current.current.custom,...obj,map:graph.map}
     current.current.custom=next
     if(next.camera)current.current.camera=next.camera
     workspace[mode]=next
@@ -154,21 +165,25 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
   },[w,h])
   useEffect(()=>{
     clear()
-    if(mode==='rank'&&custom.camera)change({camera:fitScene(scene,w,h)})
-  },[profile,items.length])
+    if(custom.camera)change({camera:fitScene(scene,w,h)})
+  },[profile,items.length,graph.map])
+  useEffect(()=>{clear();emphasize('')},[lines])
   function setMode(id){
     clear()
     workspace.mode=id
-    arrange(id);modify(workspace[id]||blank)
+    const prior=workspace[id]||blank
+    arrange(id)
+    modify(prior.map===graph.map?prior:{...prior,camera:fitScene(placed(layoutFor(id,items,w,h),prior.moved),w,h)})
   }
   function reframe(reset=false){
     clear()
     change(reset?blank:{camera:fitScene(scene,w,h)})
   }
-  function choose(uid,type){
+  function choose(uid,type,factor){
     clear()
-    if(!isRoot(uid))onPick(uid,wide||small&&type==='edge'?'preview':'details')
-    if(wide||type==='edge'||isRoot(uid))pin({uid,type})
+    const node=type==='edge'?byPair.get(uid):positions.get(uid)
+    if(node)onPick(node.uid,wide||small&&type==='edge'?'preview':'details',node.item.pair,factor?.id)
+    if(wide||type==='edge'||isRoot(uid))pin({uid,type,factor})
   }
   function start(e){
     if(e.button!==0)return
@@ -234,15 +249,15 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
     else return
     e.preventDefault();e.stopPropagation()
   }
-  function bind(uid,type){
+  function bind(uid,type,factor){
     return {'data-uid':uid,'data-kind':type,tabIndex:0,role:'button',
-      onClick:e=>{e.stopPropagation();if(!block.current||e.detail===0)choose(uid,type)},
-      onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(uid,type)}},
+      onClick:e=>{e.stopPropagation();if(!block.current||e.detail===0)choose(uid,type,factor)},
+      onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(uid,type,factor)}},
       onPointerEnter:e=>{
         if(g.current||e.pointerType==='touch')return
         highlight(uid)
         clearTimeout(delay.current)
-        delay.current=setTimeout(()=>tip({uid,type}),320)
+        delay.current=setTimeout(()=>tip({uid,type,factor}),320)
       },
       onPointerLeave:()=>{clearTimeout(delay.current);tip(null);highlight('')}}
   }
@@ -251,11 +266,22 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
       <div role="group" aria-label="グラフの配置">
         {layouts.map(([id,Icon,name])=><button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon/>{name}</button>)}
       </div>
+      <label>線<select aria-label="線の表示" value={lines} onChange={e=>setLines(+e.target.value)}>
+        <option value="1">総合 1本</option><option value="5">根拠 5本</option><option value="7">根拠 7本</option>
+      </select></label>
+      <label>太さ<select aria-label="線の太さ" value={weight} onChange={e=>setWeight(+e.target.value)}>
+        <option value="0.65">細め</option><option value="1">標準</option><option value="1.45">太め</option>
+      </select></label>
       <label title="表示する関連度の下限">下限
         <input type="range" aria-label="関連度の下限" min="0" max="100" step="1" value={threshold} onChange={e=>filter(+e.target.value)}/>
         <output>{threshold}点</output>
       </label>
     </div>
+    {lines>1&&<div className="pg-factors" aria-label="根拠の色">
+      {factors.slice(0,lines).map(([id,name,color])=><button key={id} title={name+'を強調・解除'} style={{'--band':color}}
+        aria-pressed={emphasis===id} onClick={()=>emphasize(v=>v===id?'':id)}><i/>{name}</button>)}
+      <span>根拠を選んで強調</span>
+    </div>}
     <div className={'pg-viewport'+(moving?' moving':'')} ref={host}>
       <svg ref={svg} className="pg-scene" role="group" aria-label="関連論文のネットワーク" tabIndex={0} data-layout={mode}
         width="100%" height="100%" onKeyDown={key} onPointerDown={start} onPointerMove={move} onPointerUp={end}
@@ -266,12 +292,20 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
             <text x="20" y={geometry.h/2-10}>古い</text>
             <text x={geometry.w-20} y={geometry.h/2-10} textAnchor="end">新しい →</text>
           </g>}
-          {edges.map(e=><path key={e.uid} d={e.d} className="pg-edge" pointerEvents="none" strokeLinejoin="round"
-            data-score={e.item.score??''} fill="none" stroke={tone(e.item)} strokeLinecap="round"
-            strokeWidth={stroke(e.item.score)} opacity={marked===e.uid?1:hover?.42:.67}/>)}
-          {edges.map(e=><path key={e.uid} className="rm-link" d={e.d} strokeWidth="16" stroke="transparent" fill="none"
-            aria-label={'つながりを表示　'+label(e.item)} {...bind(e.uid,'edge')}/>)}
-          {edges.map(n=><GraphNode key={n.uid} node={n} active={selectedUid===n.uid} hover={hover===n.uid} bind={bind} judging={judging===n.uid}/>)}
+          {edges.map(e=><path key={e.item.pair} className="rm-link" d={e.d} strokeWidth={lines===1?16:24} stroke="transparent" fill="none"
+            aria-label={'つながりを表示　'+label(e.item)} {...bind(e.item.pair,'edge')}/>)}
+          {edges.map(e=>{
+            const it=e.item,active=marked===it.pair||hover===e.uid||hover===it.source&&!!hover
+            return <g key={it.pair} data-from={it.source||'JSPaper'} data-to={e.uid} className={'pg-bundle'+(it.extra?' cross':'')}>
+              {strokes(it,lines,stroke,weight).map(f=><path key={f.id||'main'} d={e.d} className="pg-edge"
+                {...bind(it.pair,'edge',f.id?f:null)} tabIndex={-1} data-score={it.score??''} data-factor={f.id}
+                transform={'translate('+e.nx*f.offset+' '+e.ny*f.offset+')'}
+                fill="none" stroke={f.color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={f.width}
+                opacity={emphasis&&emphasis!==f.id?0.08:active||emphasis?1:hover ? .23 : it.extra ? .42 : .76}/>)}
+            </g>
+          })}
+          {nodes.map(n=><GraphNode key={n.uid} node={n} active={selectedUid===n.uid}
+            hover={hover===n.uid||byPair.get(hover)?.uid===n.uid||byPair.get(hover)?.item.source===n.uid} bind={bind} judging={judging===n.uid}/>)}
           <g className="pg-seed" transform={'translate('+root.x+' '+root.y+')'} aria-label={'JSPaper　'+graph.seed.title} {...bind(pivot,'node')}>
             <circle r="18" fill="white" stroke="#c7d2e5" strokeWidth="1.5"/>
             <circle r="14" fill="#293958"/>
@@ -281,9 +315,9 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
           </g>
         </g>
       </svg>
-      {note&&<RelationNote camera={camera} root={root} key={note.uid} node={note} seed={graph.seed} sticky={!!pinned} onClose={clear}
+      {note&&<RelationNote factor={hintTarget.factor} camera={camera} root={root} key={note.uid} node={note} seed={graph.seed} sticky={!!pinned} onClose={clear}
         anchor={project(hintTarget.type==='edge'?note.point(.66):note,camera)} onDetails={onPick} size={size}/>}
-      {!nodes.length&&<div className="pg-zero">条件に合う論文はありません。<button onClick={()=>filter(0)}>下限を解除</button></div>}
+      {!nodes.length&&threshold>0&&<div className="pg-zero">条件に合う論文はありません。<button onClick={()=>filter(0)}>下限を解除</button></div>}
     </div>
     <div className="pg-navigation">
       <div title="ドラッグでノードや背景を移動、ホイールやピンチで拡大縮小。矢印キーでも移動できます。"><Hand/>ドラッグで移動<span>・線をクリックして理由を表示</span></div>
@@ -298,7 +332,7 @@ export function MapView({graph,items,selected,onPick,judging,profile,workspace,t
         </button>
       </div>
       <div className="pg-key">
-        <span><i/>関連</span><span><i/>参考文献</span><span><i/>起点を引用</span>
+        {lines===1&&<><span><i/>関連</span><span><i/>参考文献</span><span><i/>引用元</span></>}
         <span className="pg-scale">低<svg width="42" height="10" aria-hidden="true"><path d="M1,5 L41,1 V9 Z" fill="#5d7192"/></svg>高</span>
         {items.some(it=>!it.ai)&&<span>≈ 暫定</span>}
       </div>

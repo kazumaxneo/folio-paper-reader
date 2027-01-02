@@ -1,16 +1,13 @@
 """Scheduled Europe PMC shortlist, local AI ratings and public PDF cache."""
 import datetime as dt
-import concurrent.futures, time, json, threading, os, re, hashlib, ssl, urllib.request, urllib.parse
-import certifi, papers, local_ai, library, genres
+import concurrent.futures, time, json, threading
+import papers, local_ai, library, genres, pdf_cache
 
-CACHE=papers.HOME/'PDF'
 GATE=threading.Lock()
 STOP=threading.Event()
 STATE={'running':False,'phase':'','done':0,'total':0,'stamp':'','job':'news','message':''}
 last_attempt=0
 activity=lambda running: None
-BASE='https://pmc-oa-opendata.s3.amazonaws.com/'
-context=ssl.create_default_context(cafile=certifi.where())
 
 def pulse():
     return dict(STATE)
@@ -21,61 +18,55 @@ def report(phase,n=0,total=0):
 def ended():
     if STOP.is_set(): raise InterruptedError('取得を停止しました。')
 
-class PublicOnly(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not allowed(newurl): raise ValueError('対象外の転送先')
-        return super().redirect_request(req,fp,code,msg,headers,newurl)
+def public_pdf(paper):
+    return pdf_cache.fetch(paper,ended)
 
-def allowed(url):
-    u=urllib.parse.urlsplit(url)
-    return u.scheme=='https' and u.netloc in (
-        'pmc-oa-opendata.s3.amazonaws.com','europepmc.org','www.ebi.ac.uk',
-        'journals.plos.org','link.springer.com','www.nature.com','www.frontiersin.org',
-        'www.mdpi.com','www.biorxiv.org','www.medrxiv.org','academic.oup.com','arxiv.org',
-        'www.sciencedirect.com','www.cell.com','www.pnas.org','pmc.ncbi.nlm.nih.gov'
-    )
 
-def request(url, size):
-    if not allowed(url): raise ValueError('対象外のURL')
-    op=urllib.request.build_opener(PublicOnly(),urllib.request.HTTPSHandler(context=context))
-    req=urllib.request.Request(url,headers={'User-Agent':'FolioPaperRadar/2.22'})
-    with op.open(req,timeout=18) as r:
-        result=bytearray()
-        while True:
-            ended()
-            chunk=r.read(131072)
-            if not chunk: break
-            result.extend(chunk)
-            if len(result)>size: raise ValueError('容量上限')
+class PDFs:
+    """One verified copy per candidate, even when several genres match."""
+    def __init__(self,cfg,existing):
+        self.required=cfg.get('pdfOnly',True)
+        self.enabled=self.required or cfg['pdf']
+        self.existing=existing
+        self.records={}
+        self.missed=set()
+
+    def candidates(self,items):
+        if not self.required: return items
+        result=[]
+        for p in items:
+            uid=p['uid']
+            if uid in self.existing or uid in self.records or pdf_cache.possible(p):
+                result.append(p)
+            else:
+                self.missed.add(uid)
         return result
 
-def public_pdf(paper):
-    pmc=paper.get('pmcid') or ''
-    candidates=[]
-    if re.fullmatch(r'PMC[0-9]{1,12}',pmc):
-        try:
-            listing=request(BASE+'?list-type=2&delimiter=/&prefix='+pmc+'.',1024*1024).decode()
-            versions=[int(v) for v in re.findall(r'<Prefix>'+pmc+r'\.(\d+)/',listing)]
-            if versions:
-                name=pmc+'.'+str(max(versions))
-                candidates.append(BASE+name+'/'+name+'.pdf')
-        except (OSError,ValueError): pass
-    if paper['oa']:
-        candidates.extend(url for url in paper.get('openPDF',[]) if allowed(url))
-    for url in dict.fromkeys(candidates):
-        ended()
-        try:
-            data=request(url,64*1024*1024)
-            if not data.startswith(b'%PDF-') or b'%%EOF' not in data[-4096:]: continue
-            digest=hashlib.sha256(data).hexdigest()
-            CACHE.mkdir(exist_ok=True,parents=True)
-            target=CACHE/(digest+'.pdf')
-            tmp=target.with_suffix('.part')
-            tmp.write_bytes(data)
-            os.replace(tmp,target)
-            return {'sha':digest,'bytes':len(data),'saved':dt.date.today().isoformat()}
-        except (ValueError,OSError): continue
-    return None
+    def include(self,p):
+        uid=p['uid']
+        if not self.enabled or uid in self.records: return True
+        if uid not in self.missed:
+            ended()
+            record=self.existing.get(uid)
+            if not pdf_cache.available(record):
+                record=public_pdf(p)
+                if STOP.wait(.15): ended()
+            if record and pdf_cache.available(record):
+                self.records[uid]=record
+                return True
+            self.missed.add(uid)
+        return not self.required
+
+    def choose(self,items,limit,prefix=''):
+        if not self.enabled: return items[:limit]
+        picked=[]
+        for p in items:
+            ended()
+            report(prefix+'公開PDFを確認',len(picked),min(limit,len(items)))
+            if self.include(p): picked.append(p)
+            if len(picked)>=limit: break
+        return picked
+
 
 def evaluate(p,topics):
     data=dict(theme=[t for t in topics if t[0] in p['topics']],title=p['title'],abstract=p['abstract'][:3100])
@@ -85,12 +76,18 @@ def evaluate(p,topics):
     if not 0<=score<=100 or not result.get('why'): raise ValueError('score')
     return {'score':score,'why':str(result['why'])[:420],'source':p['title']}
 
+def pool_limit(cfg):
+    # Search beyond the requested count. Do not treat OA metadata as proof.
+    if cfg['pdfOnly']: return min(150,max(35,cfg['limit']*5))
+    return min(30,cfg['limit']*2) if cfg['rank']=='ai' else cfg['limit']
+
+
 def collect(cfg, topics, digest, prefix='', rules=None):
     now=dt.date.today()
     days=now.day if cfg['period']=='month' else int(cfg['period'])
     cutoff=str(now-dt.timedelta(days=days-1))
     digest.update(start=cutoff,end=str(now))
-    poolsize=cfg.get('candidates') or (min(30,cfg['limit']*2) if cfg['rank']=='ai' else cfg['limit'])
+    poolsize=cfg.get('candidates') or pool_limit(cfg)
     out={}
     failed=0
     report(prefix+'Europe PMC を検索',0,len(topics))
@@ -107,6 +104,7 @@ def collect(cfg, topics, digest, prefix='', rules=None):
                     if old:
                         old['topics']=list(dict.fromkeys(old['topics']+p['topics']))
                         if not old.get('pmcid'): old['pmcid']=p.get('pmcid')
+                        old['openPDF']=list(dict.fromkeys(old.get('openPDF',[])+p.get('openPDF',[])))
                     else: out[p['uid']]=p
             except Exception:
                 failed+=1
@@ -116,7 +114,7 @@ def collect(cfg, topics, digest, prefix='', rules=None):
     items=sorted(out.values(),key=lambda p:(p['date'],p['uid']),reverse=True)
     return items[:poolsize]
 
-def collect_genres(cfg, topics, digest, subjects):
+def collect_genres(cfg, topics, digest, subjects, pdfs):
     """Apply each limit before merging. Do not attach search labels as watch topics."""
     picks={}
     reviewed=set()
@@ -125,7 +123,7 @@ def collect_genres(cfg, topics, digest, subjects):
     cap=min(60,cfg['limit']*(3 if strict else 2))
     required=genres.terms(cfg['required'])
     avoided=genres.terms(cfg['avoid'])
-    options=dict(cfg,candidates=cap)
+    options=dict(cfg,candidates=pool_limit(cfg) if pdfs.required else cap)
     digest['groups']=[]
     shared=collect(options,topics,digest,rules=dict(required=required,avoid=avoided)) if source=='theme' else None
     succeeded=0
@@ -154,7 +152,14 @@ def collect_genres(cfg, topics, digest, subjects):
             if any(test(text) for test in deny_subject) or (not strict and not match(text)): continue
             if shared is None: p['topics']=[]
             items.append(p)
+        items=pdfs.candidates(items)
+        ranked=cfg['rank']=='ai'
+        if ranked:
+            items=items[:max(12,cap) if pdfs.required else cap]
+        elif not strict:
+            items=pdfs.choose(items,cfg['limit'],prefix)
         scores={}
+        picked=[]
         failed=0
         if cfg['ai']:
             for i,p in enumerate(items):
@@ -166,18 +171,22 @@ def collect_genres(cfg, topics, digest, subjects):
                     failed+=1
                     if failed>=2: break
                 report(prefix+'AIで分野を判定',i+1,len(items))
-                if cfg['rank']=='new' and sum(1 for s in scores.values() if not strict or s['score']>=cfg['threshold'])>=cfg['limit']:
-                    break
+                if strict and not ranked and scores.get(p['uid'],{}).get('score',-1)>=cfg['threshold']:
+                    report(prefix+'公開PDFを確認' if pdfs.enabled else prefix+'選択中',len(picked),cfg['limit'])
+                    if pdfs.include(p): picked.append(p)
+                    if len(picked)>=cfg['limit']: break
             if failed:
                 digest['errors'].append(g['name']+(' のAI未判定の候補は除外しました。' if strict else ' の一部の候補にAI評価がありません。'))
             if strict and items and not scores:
                 continue
         succeeded+=1
-        if strict:
-            items=[p for p in items if scores.get(p['uid'],{}).get('score',-1)>=cfg['threshold']]
-        if cfg['rank']=='ai':
+        if ranked:
+            if strict:
+                items=[p for p in items if scores.get(p['uid'],{}).get('score',-1)>=cfg['threshold']]
             items.sort(key=lambda p:scores.get(p['uid'],{}).get('score',-1),reverse=True)
-        chosen=items[:cfg['limit']]
+            chosen=pdfs.choose(items,cfg['limit'],prefix)
+        else:
+            chosen=picked if strict else items
         for paper in chosen:
             picks.setdefault(paper['uid'],paper)
         ids=[p['uid'] for p in chosen]
@@ -256,12 +265,18 @@ def run(cfg,topics,subjects=None):
             d=papers.load()
             ratings=dict(d['ratings'])
             existing=dict(d['pdfs'])
+        pdfs=PDFs(cfg,existing)
         fresh={}
         if subjects:
-            selected=collect_genres(cfg,topics,digest,subjects)
+            selected=collect_genres(cfg,topics,digest,subjects,pdfs)
         else:
-            items=collect(cfg,topics,digest)
+            items=pdfs.candidates(collect(cfg,topics,digest))
             ended()
+            if cfg['rank']=='new':
+                items=pdfs.choose(items,cfg['limit'])
+            elif cfg['ai']:
+                items=items[:min(60,max(12,2*cfg['limit']))]
+
             if cfg['ai']:
                 failed=0
                 for i,p in enumerate(items):
@@ -278,25 +293,16 @@ def run(cfg,topics,subjects=None):
                 if failed: digest['errors'].append('AI未評価分は新着順です。Folioのモデル設定で Qwen3 4B を確認してください。')
             if cfg['rank']=='ai':
                 items.sort(key=lambda p:ratings.get(p['uid'],{}).get('score',-1),reverse=True)
-            selected=items[:cfg['limit']]
+                items=pdfs.choose(items,cfg['limit'])
+            selected=items
         digest['ids']=[p['uid'] for p in selected]
         if not subjects: digest['rated']=sum(k in ratings for k in digest['ids'])
-        downloaded={}
-        if cfg['pdf']:
-            for i,p in enumerate(selected):
-                ended()
-                report('公開PDFを保存',i,len(selected))
-                uid=p['uid']
-                cached=existing.get(uid)
-                if cached and (CACHE/(cached['sha']+'.pdf')).is_file():
-                    downloaded[uid]=cached
-                else:
-                    record=public_pdf(p)
-                    if record: downloaded[uid]=record
-                    else: digest['missing'].append(uid)
-                if STOP.wait(.15): ended()
         ended()
-        digest['downloaded']=len(downloaded)
+        digest['downloaded']=len(pdfs.records)
+        if pdfs.required:
+            digest['skippedPdf']=len(pdfs.missed)
+        else:
+            digest['missing']=[uid for uid in digest['ids'] if uid in pdfs.missed]
         digest['at']=dt.datetime.now().isoformat(timespec='seconds')
         with papers.LOCK:
             d=papers.load()
@@ -313,7 +319,7 @@ def run(cfg,topics,subjects=None):
                     g=genres.find(d,batch['id'])
                     for uid,result in batch['scores'].items():
                         g['decisions'][uid]=dict(result,accepted=True)
-            d['pdfs'].update(downloaded)
+            d['pdfs'].update(pdfs.records)
             d['digest']=digest
             papers.store(d)
     except InterruptedError:
@@ -350,6 +356,20 @@ def start(manual):
 def action(body):
     result=_action(body)
     if isinstance(result,dict) and 'papers' in result:
+        # Present only readable results from an older, more permissive digest.
+        # Keep the original history and manually added papers on disk.
+        digest=result['digest']
+        if result['discovery']['pdfOnly'] and digest.get('ids'):
+            valid={uid for uid in digest['ids'] if pdf_cache.available(result['pdfs'].get(uid))}
+            if len(valid)!=len(digest['ids']):
+                def visible(group):
+                    return [uid for uid in group['ids'] if uid in valid]
+                groups=[dict(g,ids=visible(g),scores={k:v for k,v in g['scores'].items() if k in valid})
+                        for g in digest.get('groups',[])]
+                rated={uid for g in groups for uid in g['scores']} if groups else set(result['ratings'])
+                result=dict(result,digest=dict(digest,ids=visible(digest),groups=groups,missing=[],
+                            downloaded=len(valid),rated=len(rated & valid),
+                            skippedPdf=digest.get('skippedPdf',0)+len(digest['ids'])-len(valid)))
         return genres.decorate(result)
     return result
 

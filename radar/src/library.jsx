@@ -51,7 +51,7 @@ export function useShelf(d,set){
    stamp.current=r.stamp
    const next=await api('papers');set(next)
    if(r.phase==='完了'&&r.job==='classify')notice(r.message)
-   else if(r.phase==='完了')notice('AI新着 '+next.digest.ids.length+'件 · PDF '+next.digest.downloaded+'件')
+   else if(r.phase==='完了')notice('AI新着 '+next.digest.ids.length+'件 · PDF '+next.digest.downloaded+'件'+(next.digest.skippedPdf?' · PDFなしを除外 '+next.digest.skippedPdf+'件':''))
    else notice(r.phase,true)
   }
   stamp.current=r.stamp
@@ -151,7 +151,7 @@ export function Folders({d,ids,change,close,jump,item}){
 const rangeLabels={month:'今月',7:'過去7日',30:'過去30日',90:'過去90日',365:'過去365日'}
 export const describe=c=>c?(c.genreIds?.length?('ジャンル別 · '+(c.method==='ai'?'AI判定 '+c.threshold+'点以上':'キーワード')):c.topic||'全テーマ')+' · '+rangeLabels[c.period]+' · '+(c.rank==='ai'?'AI関連度順':'新着順')+' '+(c.genreIds?.length?'各':'')+c.limit+'件まで':''
 export function Discovery({d,shelf,close,jump,genreId}){
- const defaults={method:'keyword',source:'genre',threshold:60,required:'',avoid:'',genreIds:[]}
+ const defaults={pdfOnly:true,pdf:true,method:'keyword',source:'genre',threshold:60,required:'',avoid:'',genreIds:[]}
  const [v,set]=useState(()=>({...defaults,...d.discovery,...(genreId?{genreIds:[genreId]}:{})}))
  const [byGenre,choose]=useState(!!v.genreIds.length)
  const [editing,edit]=useState(''),[busy,lock]=useState(false)
@@ -203,10 +203,22 @@ export function Discovery({d,shelf,close,jump,genreId}){
    <label>優先順<select value={v.rank} onChange={e=>setKey('rank',e.target.value)}><option value="new">公開日の新しい順</option><option value="ai">AI関連度の高い順</option></select></label>
    <label>自動取得<select value={v.every} onChange={e=>setKey('every',Number(e.target.value))}>{[0,1,7,30].map((x,i)=><option key={x} value={x}>{['手動のみ','毎日','7日ごと','30日ごと'][i]}</option>)}</select></label>
    <label>公開範囲<select value={v.oa?'oa':'all'} onChange={e=>setKey('oa',e.target.value==='oa')}><option value="all">すべての論文</option><option value="oa">オープンアクセスのみ</option></select></label>
+   <label>PDFの取得条件<select aria-label="PDFの取得条件" value={v.pdfOnly?'required':v.pdf?'optional':'off'}
+     onChange={e=>set({...v,pdfOnly:e.target.value==='required',pdf:e.target.value!=='off'})}>
+    <option value="required">PDF付きのみ（標準）</option>
+    <option value="optional">PDFなしも含める</option>
+    <option value="off">書誌情報のみ</option>
+   </select></label>
+  </div>
+  <div className="dis-pdf-rule">
+   <FileText size={16}/>
+   <span>{v.pdfOnly?'PDFを保存できた論文だけを追加します。取得できない場合は次の候補を探します。':
+    v.pdf?'入手できるPDFを保存し、入手できない論文も書誌情報で追加します。':'PDFをダウンロードせず、書誌情報だけを追加します。'}
+    <small>「一覧更新」も{v.pdfOnly?'PDF付きのみです。':'PDFなしを含みます。'}関連論文マップからは常にPDFなしで追加できます。</small>
+   </span>
   </div>
   {!aiFilter&&<label className="check"><input type="checkbox" checked={v.ai||v.rank==='ai'} disabled={v.rank==='ai'} onChange={e=>setKey('ai',e.target.checked)}/>ローカルAIで関連度と理由を付ける</label>}
-  <label className="check"><input type="checkbox" checked={v.pdf} onChange={e=>setKey('pdf',e.target.checked)}/>取得できる公開PDFをこのPCに自動保存</label>
-  <p className="hint">{byGenre?'Europe PMCに検索語と期間を送信します。選択したジャンルが重複する論文は1件にまとめます。':'AI関連度順では新しい候補を最大'+Math.min(30,2*v.limit)+'件評価します。'}自動取得はアプリ起動時と起動中に実行します。{d.background?'バックグラウンド取得も有効です。':''}</p>
+  <p className="hint">{byGenre?'Europe PMCに検索語と期間を送信します。重複する論文は1件にまとめます。':v.rank==='ai'?'AI関連度順では新しい候補を最大'+(v.pdfOnly?Math.min(60,Math.max(12,2*v.limit)):Math.min(30,2*v.limit))+'件評価します。':''}自動取得は起動時と起動中に実行します。{d.background?'バックグラウンド取得も有効です。':''}</p>
   {cfg.at&&<small>前回　{cfg.at.replace('T',' ')}　{cfg.ids.length}件 · AI評価 {cfg.rated}件 · PDF {cfg.downloaded}件</small>}
   <div className="row wrap discovery-footer"><button className="btn" disabled={invalid} onClick={()=>save(false)}>条件を保存</button>
   <button className="primary" disabled={invalid} onClick={()=>save(true)}><Sparkles size={16}/>保存して取得</button></div>
@@ -215,11 +227,12 @@ export function Discovery({d,shelf,close,jump,genreId}){
 export function News({d,shelf,settings,subject,select}){
  const {digest:x}=d,r=shelf.status
  return <div className="lib-digest">
- <div className="row between wrap"><strong>{describe(x.config||d.discovery)}</strong><button className="icon" onClick={settings} title="AI新着の条件"><Settings2 size={16}/></button></div>
+ <div className="row between wrap"><strong>{describe(x.config||d.discovery)}{d.discovery.pdfOnly?' · PDF付きのみ':''}</strong><button className="icon" onClick={settings} title="AI新着の条件"><Settings2 size={16}/></button></div>
  {!!x.groups?.length&&<div className="genre-digest row wrap"><button aria-pressed={!subject} onClick={()=>select('')}>すべて {x.ids.length}</button>
   {x.groups.map(g=><button key={g.id} aria-pressed={subject===g.id} onClick={()=>select(subject===g.id?'':g.id)}>{g.name} {g.ids.length}</button>)}
  </div>}
  <small>{x.at?x.start+' 〜 '+x.end+'　AI評価 '+x.rated+'件　PDF '+x.downloaded+'件':'条件を選んで最新の論文を取得できます。'}</small>
+ {x.skippedPdf>0&&<small>PDFを確認できなかった候補 {x.skippedPdf}件を除外しました。</small>}
  {x.missing?.length>0&&<small>公開PDFを取得できなかった論文 {x.missing.length}件は手元のPDFを指定できます。</small>}
  {x.errors?.length>0&&<small>{x.errors.join('　')}</small>}
  {r.phase&&!r.running&&r.phase!=='完了'&&r.job!=='classify'&&<small role="status">{r.phase}</small>}

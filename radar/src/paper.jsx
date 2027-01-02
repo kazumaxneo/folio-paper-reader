@@ -181,7 +181,7 @@ function Config({ d, save, close }) {
           オンにすると更新用のローカルサーバーをサインアウトまで維持します。再起動後はアプリを一度開いてください。
         </p>
         <p className="hint">
-          各テーマで新しい順に最大35件を取得します。期間は検索時に使用します。条件を変更しても収集済みの論文はライブラリに残ります。
+          各テーマで新しい順に最大35件を検索します。{d.discovery.pdfOnly?'PDFを保存できる論文だけを追加します。':'PDFなしも含めて追加します。'}この条件は「AI新着」で変更できます。収集済みの論文は残ります。
         </p>
         <button
           className="primary"
@@ -443,6 +443,9 @@ export default function Paper() {
   }, [])
   const [pane,navigate]=useState('feed')
   const dragging=useRef(null)
+  // Keep rows in place until the user leaves the unread list. Marking a row
+  // seen on the first click must not put the next paper under the pointer.
+  const openedUnread=useRef(new Set())
   async function fileInto(e,g){
    if(!dragging.current)return
    e.preventDefault()
@@ -460,6 +463,7 @@ export default function Paper() {
   const manage=(opts={})=>display({type:'genres',...opts})
   const news=genreId=>display({type:'news',genreId})
   function jump(target,param=''){
+    openedUnread.current.clear()
     filter({});filterSource("");selectResult("");navigate('feed');choose(target==='theme'?'all':target)
     selectFolder(['folder','manuscript','genre'].includes(target)?param:'');pick(target==='theme'?param:'')
     month(target==='read'&&param!==shelf.month?param:'');search('');toggle(false);limit('any');go(0);open('')
@@ -641,7 +645,9 @@ export default function Paper() {
    if(checked(items))clear(ids)
    else select(v=>Array.from(new Set([...v,...ids])))
   }
-  const rows = groups[view]
+  const candidates=view==='unread'&&openedUnread.current.size
+    ?all.filter(p=>!d.seen.includes(p.uid)||openedUnread.current.has(p.uid)):groups[view]
+  const rows = candidates
     .filter(
       (p) =>
         matches(p,fields) && (!oa || p.oa) &&
@@ -775,11 +781,19 @@ export default function Paper() {
                   className={"entry panel " + (selected ? "selected" : "")+(picked.has(a.uid)?" ticked":"")}
                   key={a.uid}
                   onClick={e => {
-                    open(a.uid);
-                    navigate('read')
-                    if(original.mode==='pdf'&&!e.target.closest('button,input,select,a,.paper-actions'))original.open(a)
+                    if(e.target.closest('button,input,select,a,.paper-actions'))return
+                    open(a.uid)
+                    if(e.detail===0||original.mode==='select')navigate('read')
                     document.querySelector('.reading')?.scrollTo(0,0)
-                    if (!d.seen.includes(a.uid)) patch("seen", a.uid, true);
+                    if(!d.seen.includes(a.uid)&&e.detail<2){
+                      if(view==='unread')openedUnread.current.add(a.uid)
+                      patch("seen",a.uid,true)
+                    }
+                  }}
+                  onDoubleClick={e=>{
+                    if(original.mode!=='pdf'||e.target.closest('button,input,select,a,.paper-actions'))return
+                    e.preventDefault()
+                    original.open(a)
                   }}
                 >
                   <input type="checkbox" aria-label={'選択 '+a.title} checked={picked.has(a.uid)} onClick={e=>e.stopPropagation()} onChange={()=>mark([a])}/>
@@ -840,7 +854,7 @@ export default function Paper() {
             論文をクリックすると未読から外れます。読了には数えません。しおりか自分のメモが付いている論文は保存済みに残ります。表示条件に一致する全ページをCSVまたはRISで保存できます。
           </p>
           <h3>タイトル翻訳・PDF・関連論文</h3>
-          <p>右上の「モデル」で重みを取得します。「タイトル翻訳」はチェックした文献、選択した1件、表示中の文献を対象にします。「原題に戻す」でいつでも元の表示に切り替わります。タイトルをクリックするとPDFが開きます。右欄で「選択のみ」にも変更できます。「関連論文」では共通点や研究の違いを確認して文献を追加できます。</p>
+          <p>右上の「モデル」で重みを取得します。「タイトル翻訳」はチェックした文献、選択した1件、表示中の文献を対象にします。「原題に戻す」でいつでも元の表示に切り替わります。論文をクリックして選択し、ダブルクリックでPDFを開きます。右欄で「選択のみ」にも変更できます。画面が狭いときは「翻訳・詳細」で選択中の文献を確認できます。「関連論文」では共通点や研究の違いを確認して文献を追加できます。</p>
           <h3>Folioで精読</h3><p>「Folioで精読」でEurope PMCとPMCの公開アーカイブに論文IDを照会し、見つからない場合はDOIや文献ページから公開PDFを探します。手元のファイルは「PDFを選択」で、以前に取り込んだPDFは「本棚」で紐付けられます。画面上部のFolioから複数PDFをまとめて処理できます。</p><h3>Wordで引用</h3>
           <p>
             論文の「引用」を本文にドラッグします。クリックするとWord用の引用をコピーします。「連携・更新」から専用テンプレートを追加し、Wordの「Paper Radar」→「引用を更新」を押します。テンプレートを使わない場合は「アプリで更新」で保存した原稿を選びます。
@@ -1065,7 +1079,7 @@ export default function Paper() {
               {sections?sections.map(g=><Section key={g.id} group={g} select={mark} checked={checked(g.items)} entry={entry}/>):shown.map(entry)}
               {!rows.length && (
                 <div className="empty">
-                  {view==='digest'&&!shelf.status.running&&!d.digest.ids?.length ? <><Sparkles size={30}/><span>{d.digest.at?'この期間の該当論文は0件です。':'AI新着の条件を設定してください。'}</span><button className="btn" onClick={()=>display({type:'news'})}>期間・テーマを選ぶ</button></> : busy ? (
+                  {view==='digest'&&!shelf.status.running&&!d.digest.ids?.length ? <><Sparkles size={30}/><span>{!d.digest.at?'AI新着の条件を設定してください。':d.discovery.pdfOnly?'条件に合うPDF付きの論文はありません。':'この期間の該当論文は0件です。'}</span><button className="btn" onClick={()=>display({type:'news'})}>期間・テーマを選ぶ</button></> : busy ? (
                     <Busy text="論文を取得しています…" />
                   ) : (
                     <>

@@ -15,6 +15,7 @@ from collections import OrderedDict
 import certifi
 import local_ai
 import papers
+import pdf_cache
 
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/"
 ELINK = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi"
@@ -122,7 +123,7 @@ def resolve(data, shelf, warnings):
     return {"title": title, "abstract": ""}
 
 
-def candidates(seed, scope, shelf, warnings):
+def candidates(seed, scope, shelf, warnings, neighbours=None):
     pmid = str(seed.get("pmid") or "")
     routes = {}
     words = terms(seed["title"])
@@ -147,6 +148,9 @@ def candidates(seed, scope, shelf, warnings):
         links = routes[pid]
         return min(links.values()) - 12 * (len(links) - 1) + (0 if "similar" in links else 7)
 
+    if neighbours is not None:
+        for pid, related in routes.items():
+            neighbours["pmid:" + pid] = list(related)
     if routes:
         ids = sorted(routes, key=priority)[:65]
         query = "(" + " OR ".join("EXT_ID:" + pid for pid in ids) + ") AND SRC:MED"
@@ -156,7 +160,7 @@ def candidates(seed, scope, shelf, warnings):
             warnings.append("Europe PMCで書誌情報を取得できませんでした。")
 
     # Only use topical matches in the non-citation views.
-    if scope in ("similar", "all") and len(extra) < 20 and words:
+    if scope in ("similar", "all") and len(extra) < 30 and words:
         tokens = sorted(words, key=len, reverse=True)[:9]
         try:
             extra += search(" OR ".join('TITLE:"' + term + '"' for term in tokens))
@@ -242,58 +246,205 @@ def assessment(a, b):
     return answer
 
 
-def entry(data):
+def snapshot(token):
     with LOCK:
-        graph = MAPS.get(data.get("map"))
+        graph = MAPS.get(token)
         if graph:
-            for item in graph["items"]:
-                if item["paper"]["uid"] == data.get("uid"):
-                    return graph["seed"], item
+            MAPS.move_to_end(token)
+            return graph
     raise ValueError("検索結果の有効期限が切れました。もう一度探索してください。")
 
 
+def entry(data):
+    graph = snapshot(data.get("map"))
+    uid = data.get("uid")
+    item = next((it for it in graph["items"] if it["paper"]["uid"] == uid), None)
+    if not item:
+        raise ValueError("選択した文献が見つかりません。")
+    source = data.get("source", item["source"])
+    if source != item["source"] and not any(link["source"] == source and link["uid"] == uid
+                                             for link in graph["links"]):
+        raise ValueError("この2件のつながりは確認されていません。")
+    base = graph["seed"] if not source else next(it["paper"] for it in graph["items"]
+                                                if it["paper"]["uid"] == source)
+    return base, item
+
+
+def index_papers(rows):
+    return {key: p["uid"] for p in rows for key in identities(p)}
+
+
+def match(p, index):
+    return next((index[k] for k in sorted(identities(p)) if k in index), None)
+
+
+def connections(seed, items, pools):
+    """Known links only. Keep each pair once, with the original paper as A when present."""
+    seen = {frozenset((it["source"], it["paper"]["uid"])): it for it in items}
+    links = []
+    for source, pool in pools.items():
+        for target, p in [("", seed)] + [(it["paper"]["uid"], it["paper"]) for it in items]:
+            if source == target:
+                continue
+            routes = next((pool[k] for k in sorted(identities(p)) if k in pool), None)
+            if not routes:
+                continue
+            pair = frozenset((source, target))
+            link = seen.get(pair)
+            if not link:
+                link = {"source": source if target else "", "uid": target or source, "routes": []}
+                links.append(link)
+                seen[pair] = link
+            if link["source"] != source:
+                routes = [{"cited": "references", "references": "cited"}.get(r, r) for r in routes]
+            link["routes"] = list(dict.fromkeys(link["routes"] + routes))
+    return links
+
+
 def find(data):
-    limit = min(20, max(1, int(data.get("limit", 10))))
+    limit = min(30, max(0, int(data.get("limit", 10))))
     scope = data.get("scope", "all")
     if scope not in ("all", "similar", "references", "cited"):
         raise ValueError("探索条件を確認してください。")
     with papers.LOCK:
-        shelf = papers.load()["papers"]
+        library = papers.load()
+    shelf = library["papers"]
     warnings = []
-    seed = resolve(data, shelf, warnings)
-    result = candidates(seed, scope, shelf, warnings)[:limit]
-    existing = {key for p in shelf for key in identities(p)}
-    for item in result:
-        item["saved"] = bool(identities(item["paper"]) & existing)
+    items, pools, source = [], {}, ""
+    if data.get("op") == "expand":
+        prev = snapshot(data.get("map"))
+        seed = prev["seed"]
+        source = data.get("uid", "")
+        anchor = entry(data)[1]["paper"] if source else seed
+        items = [dict(it) for it in prev["items"]]
+        pools = dict(prev["_pools"])
+    else:
+        seed = anchor = resolve(data, shelf, warnings)
+    direct_links = {}
+    results = candidates(anchor, scope, shelf, warnings, direct_links) if limit else []
+    # Remember verified neighbours outside the initial limit. If one is added by
+    # another branch, show its original link too. A title match alone cannot add one.
+    pool = dict(pools.get(source, {}))
+    for key, links in direct_links.items():
+        pool[key] = list(dict.fromkeys(pool.get(key, []) + links))
+    known = identities(seed)
+    for it in items:
+        known.update(identities(it["paper"]))
+    added = 0
+    for it in results:
+        p = it["paper"]
+        keys = identities(p)
+        direct = [route for route in it["routes"] if route != "title"]
+        if direct:
+            for key in keys:
+                pool[key] = list(dict.fromkeys(pool.get(key, []) + direct))
+        if added >= limit or keys & known:
+            continue
+        known.update(keys)
+        items.append(dict(it, source=source))
+        added += 1
+    pools[source] = pool
+    existing = index_papers(shelf)
+    for it in items:
+        p = it["paper"]
+        uid = match(p, existing)
+        it["saved"] = uid is not None
+        it["libraryUid"] = uid
+        if uid and pdf_cache.available(library["pdfs"].get(uid)):
+            it["pdf"] = "saved"
+        elif not pdf_cache.possible(p):
+            it["pdf"] = "none"
+    links = connections(seed, items, pools)
     token = secrets.token_urlsafe(18)
-    graph = dict(seed=seed, items=result, map=token, warnings=warnings)
+    graph = dict(seed=seed, items=items, links=links, map=token, warnings=warnings, added=added)
     with LOCK:
-        MAPS[token] = graph
+        MAPS[token] = {**graph, "_pools": pools}
         if len(MAPS) > 48:
             MAPS.popitem(last=False)
     return graph
+
+
+def destinations(d, requested):
+    groups = []
+    for ref in requested:
+        kind = ref.get("kind")
+        if kind not in ("collections", "manuscripts"):
+            raise ValueError("登録先が不正です。")
+        group = next((g for g in d[kind] if g["id"] == ref.get("id")), None)
+        if not group:
+            raise ValueError("登録先のリストがありません。文献一覧を更新してください。")
+        groups.append(group)
+    return groups
+
+
+def add_papers(data):
+    graph = snapshot(data.get("map"))
+    candidates_by_id = {it["paper"]["uid"]: it["paper"] for it in graph["items"]}
+    keys = list(dict.fromkeys(data.get("uids", [])))
+    if not keys or any(k not in candidates_by_id for k in keys):
+        raise ValueError("マップから登録する文献を選択してください。")
+    requested = data.get("destinations", [])
+    which = [candidates_by_id[k] for k in keys]
+    records = {}
+    if data.get("pdf"):
+        with papers.LOCK:
+            d = papers.load()
+            destinations(d, requested)
+            existing = index_papers(d["papers"])
+
+        def obtain(p):
+            saved = d["pdfs"].get(match(p, existing))
+            if pdf_cache.available(saved):
+                return saved
+            try:
+                return pdf_cache.fetch(p)
+            except OSError:
+                return None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            records = dict(zip(keys, pool.map(obtain, which)))
+    # Read again after I/O and validate all destinations before a single atomic write.
+    with papers.LOCK:
+        d = papers.load()
+        groups = destinations(d, requested)
+        existing = index_papers(d["papers"])
+        registered, added, pdfs = {}, [], []
+        for p in which:
+            key = p["uid"]
+            uid = match(p, existing)
+            if uid is None:
+                uid = key
+                added.append({**p, "added": dt.datetime.now().isoformat(timespec="minutes")})
+                existing.update(index_papers([p]))
+                d["saved"].append(uid)
+            registered[key] = uid
+            if records.get(key):
+                d["pdfs"][uid] = records[key]
+                pdfs.append(key)
+        d["papers"] = added + d["papers"]
+        for g in groups:
+            g["ids"] = list(dict.fromkeys(g["ids"] + list(registered.values())))
+        if added or groups or pdfs:
+            papers.store(d)
+    return {"registered": registered, "added": len(added), "pdfs": pdfs}
 
 
 AI = threading.Lock()
 
 
 def action(data):
-    if data.get("op") == "find":
+    op = data.get("op")
+    if op in ("find", "expand"):
         return find(data)
+    if op == "import":
+        return add_papers(data)
+    if op == "save":
+        result = add_papers(dict(map=data["map"], uids=[data["uid"]]))
+        return {"uid": result["registered"][data["uid"]], "added": bool(result["added"])}
     seed, item = entry(data)
-    p = item["paper"]
-    if data.get("op") == "judge":
+    if op == "pdf":
+        return {"pdf": item.get("pdf") or pdf_cache.probe(item["paper"])}
+    if op == "judge":
         with AI:
-            return assessment(seed, p)
-    if data.get("op") == "save":
-        with papers.LOCK:
-            d = papers.load()
-            keys = identities(p)
-            for old in d["papers"]:
-                if keys & identities(old):
-                    return {"uid": old["uid"], "added": False}
-            d["papers"].insert(0, {**p, "added": dt.datetime.now().isoformat(timespec="minutes")})
-            d["saved"].append(p["uid"])
-            papers.store(d)
-            return {"uid": p["uid"], "added": True}
+            return assessment(seed, item["paper"])
     raise ValueError("未対応の操作です。")

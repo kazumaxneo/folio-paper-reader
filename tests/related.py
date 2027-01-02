@@ -27,7 +27,7 @@ def check():
         d["notes"][seed["uid"]] = "keep"
         papers.store(d)
         before = papers.FILE.read_bytes()
-        answers = [paper(i) for i in range(10001, 10029)]
+        answers = [paper(i) for i in range(10001, 10036)]
         answers.extend([{**seed, "uid": "duplicate"}, {**paper(10001), "uid": "alias"}])
         with patch.object(r, "search", return_value=answers), \
              patch.object(r, "pubmed", return_value=[p["pmid"] for p in answers]), \
@@ -36,8 +36,8 @@ def check():
                 return r.action(dict(op="find", uid=seed["uid"], **kw))
             g = find()
             assert len(g["items"]) == 10
-            assert len(find(limit=999)["items"]) == 20
-            assert len(find(limit=0)["items"]) == 1
+            assert len(find(limit=999)["items"]) == 30
+            assert len(find(limit=0)["items"]) == 0
             assert len({it["paper"]["doi"] for it in g["items"]}) == 10
             assert not any(it["paper"]["doi"] == seed["doi"] for it in g["items"])
             assert len(find(scope="references")["items"]) == 1
@@ -74,7 +74,56 @@ def check():
             g = find()
             assert g["warnings"] and g["items"][0]["saved"]
             assert not find(scope="cited")["items"]
-        print("Related papers: directions, deduplication, bounds, explicit save, AI cache, fallback OK")
+        # Expand a node in place, with an overlapping neighbour and a direct link
+        # to the original paper that was outside the initial search limit.
+        from unittest.mock import Mock
+        import pdf_cache
+        a, b, c = [paper(i) for i in (20001, 20002, 20003)]
+        def pool(anchor, scope, shelf, warnings, direct):
+            if anchor == seed:
+                return [dict(paper=a,routes=['similar']),dict(paper=b,routes=['cited'])]
+            assert anchor == a
+            return [dict(paper=seed,routes=['similar']),dict(paper=b,routes=['references']),
+                    dict(paper=c,routes=['title'])]
+        with patch.object(r, 'candidates', side_effect=pool):
+            root = r.action(dict(op='find',uid=seed['uid'],limit=1))
+            more = r.action(dict(op='expand',map=root['map'],uid=a['uid'],limit=2))
+            assert len(root['items'])==1
+            assert more['seed']==seed and len(more['items'])==3 and more['added']==2
+            assert more['links']==[dict(source='',uid=b['uid'],routes=['cited'])]
+            assert not r.action(dict(op='expand',map=more['map'],uid=a['uid'],limit=2))['added']
+            assert r.entry(dict(map=more['map'],uid=b['uid']))[0]==a
+            assert r.entry(dict(map=more['map'],uid=b['uid'],source=''))[0]==seed
+        d=papers.load()
+        d['manuscripts']=[dict(id='m',name='My list',ids=[a['uid']])]
+        d['collections']=[dict(id='k',name='Category',ids=[])]
+        d['papers'].append(a)
+        papers.store(d)
+        refs=[dict(kind='manuscripts',id='m'),dict(kind='collections',id='k')]
+        payload=dict(op='import',map=more['map'],uids=[a['uid'],b['uid'],a['uid']],destinations=refs)
+        before=papers.FILE.read_bytes()
+        for bad in [dict(uids=['unknown']),dict(destinations=refs+[dict(kind='collections',id='missing')])]:
+            try:
+                r.action({**payload,**bad})
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('invalid import accepted')
+            assert papers.FILE.read_bytes()==before
+        assert r.action(payload)['added']==1
+        assert r.action(payload)['added']==0
+        d=papers.load()
+        assert d['manuscripts'][0]['ids']==d['collections'][0]['ids']==[a['uid'],b['uid']]
+        assert c['uid'] not in {p['uid'] for p in d['papers']}
+        # A Range request must verify PDF bytes without writing to the library.
+        probe=Mock(return_value=b'%PDF-1.6')
+        with patch.object(pdf_cache,'request',probe):
+            item={'openPDF':['https://europepmc.org/example']}
+            assert pdf_cache.probe(item)=='available' and probe.call_args.args[-1] is True
+            probe.return_value=b'<html>login</html>'
+            assert pdf_cache.probe(item)=='unknown'
+            assert pdf_cache.probe({})=='none'
+        print("Related papers: expansion, original links, deduplication, PDF probe, AI and list imports OK")
 
 
 if __name__ == "__main__":

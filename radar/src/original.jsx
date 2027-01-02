@@ -40,8 +40,8 @@ export function OriginalButton({reader,p}){
   return <div className="pdf-choice">
     {reader.pending?<button onClick={reader.cancel}><Square size={12}/>PDF取得を停止</button>:
       <button onClick={()=>reader.open(p)} title="既定のPDFビューアで開く"><FileText size={15}/>PDFを開く</button>}
-    <select value={reader.mode} aria-label="文献クリック時の動作" onChange={e=>reader.change(e.target.value)}>
-      <option value="pdf">クリックでPDF</option>
+    <select value={reader.mode} aria-label="文献のダブルクリック時の動作" onChange={e=>reader.change(e.target.value)}>
+      <option value="pdf">ダブルクリックでPDF</option>
       <option value="select">選択のみ</option>
     </select>
   </div>

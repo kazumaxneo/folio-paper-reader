@@ -14,6 +14,10 @@ def defaults(d):
         'topic':'', 'period':'month', 'limit':10, 'oa':False,
         'pdf':True, 'rank':'new', 'ai':True, 'every':1 if d.get('auto') else 0,
     })
+    cfg=d['discovery']
+    # Before 3.3.2 the only explicit opt-out disabled PDF downloads entirely.
+    cfg.setdefault('pdfOnly',cfg.get('pdf',True))
+    cfg['pdf']=cfg['pdfOnly'] or cfg.get('pdf',True)
     return genres.defaults(d)
 
 def settings(d, v):
@@ -27,8 +31,10 @@ def settings(d, v):
         raise ValueError('取得上限は1〜30件です。')
     filters=genres.settings(d,v)
     if filters and filters['source']=='genre': topic=''
+    required=v.get('pdfOnly',v.get('pdf',True)) is not False
     d['discovery'] = dict(topic=topic, period=v['period'], limit=n, every=int(v['every']),
-                          oa=bool(v['oa']), pdf=bool(v['pdf']), ai=bool(v['ai']) or v['rank']=='ai' or filters.get('method')=='ai', rank=v['rank'],**filters)
+                          oa=bool(v['oa']), pdfOnly=required, pdf=required or bool(v.get('pdf',True)),
+                          ai=bool(v['ai']) or v['rank']=='ai' or filters.get('method')=='ai', rank=v['rank'],**filters)
 
 def edit(d, body):
     op=body['op']

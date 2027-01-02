@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {evidenceFor, weighted, profiles, heading, why, strokeScale} from '../radar/src/graph-metrics.mjs'
+import {channels,strokes} from '../radar/src/graph-metrics.mjs'
+import {mergeGraph,projectGraph} from '../radar/src/graph-data.mjs'
 import {layoutFor, fitScene, placed, curve, zoomAt, pivot} from '../radar/src/graph-layout.mjs'
 
 const source={title:'Mapping the night sky',abstract:'Data from a telescope'}
@@ -42,7 +44,7 @@ for(const axis of ['x','y']){
   assert.ok(Math.abs((point[axis]-zoom[axis])/zoom.k-(point[axis]-camera[axis])/camera.k)<1e-6)
 }
 for(const [w,h] of [[530,315],[848,403],[1050,560],[1520,860]]){
-  for(let count=0;count<=20;count++){
+  for(let count=0;count<=30;count++){
     const rows=Array.from({length:count},(_,i)=>({paper:{uid:'p'+i,pubYear:2026-i},score:i*5}))
     for(const mode of ['orbit','rank','time']){
       const geometry=layoutFor(mode,rows,w,h)
@@ -75,4 +77,37 @@ for(const [w,h] of [[530,315],[848,403],[1050,560],[1520,860]]){
     }
   }
 }
-console.log('Related papers: scoring, evidence, strokes, layouts for 0–20 papers, drag and zoom OK')
+const first={paper:{...source,uid:'one'},routes:['references','similar'],source:''}
+const full={...row,ai:{focus:8,subject:7,method:9},routes:first.routes,
+  evidence:{overlap:90,title:85,abstract:37},score:76}
+for(const n of [1,5,7]){
+  const lines=strokes(full,n,strokeScale([full]),1)
+  assert.equal(lines.length,n)
+  assert.ok(lines.every(it=>it.width>0))
+  for(const [i,line] of lines.entries()){
+    if(i)assert.ok(line.offset-lines[i-1].offset>(line.width+lines[i-1].width)/2)
+  }
+}
+assert.equal(channels(full,7).at(-1).text,'あり')
+assert.deepEqual(strokes({...full,ai:null,routes:[]},7,()=>2,1).map(b=>b.id),['title','abstract'])
+const graph=mergeGraph({map:'a',seed:source,items:[first]},null,{})
+graph.relations[0].ai=full.ai
+const expanded=mergeGraph({map:'b',seed:source,items:[first,
+  {...first,source:'one',paper:{...source,uid:'two'}},
+  {...first,source:'two',paper:{...source,uid:'three'}}],
+  links:[{source:'',uid:'two',routes:['cited']}]},graph,{})
+assert.equal(expanded.workspace,graph.workspace)
+assert.equal(expanded.relations[0].ai,full.ai)
+const view=projectGraph(expanded,'balanced',false,0,{},{})
+assert.equal(view.items.length,3)
+assert.equal(view.links.length,4)
+assert.equal(view.links[1].base.uid,'one')
+assert.equal(view.links[3].base,source)
+for(const mode of ['orbit','time','rank']){
+  const g=layoutFor(mode,view.items,900,510)
+  const scene=placed(g,{one:{x:375,y:90}})
+  const camera=fitScene(scene,900,510)
+  assert.equal(scene.nodes.find(it=>it.uid==='one').x,375)
+  assert.ok(scene.nodes.every(n=>n.x*camera.k+camera.x>=0&&n.x*camera.k+camera.x<=900))
+}
+console.log('Related papers: 0–30 candidates, 1/5/7 lines, expansion, cross-links, layout and zoom OK')

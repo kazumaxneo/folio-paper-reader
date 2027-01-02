@@ -98,3 +98,7 @@
 }
 
 .shell.paper .modal:has(.discovery){overflow:hidden}
+
+.paper .dis-pdf-rule{display:flex;align-items:flex-start;gap:9px;font-size:13px;line-height:1.6;color:#303e72;background:#f1f5ff;padding:10px 12px;border-radius:12px}
+.paper .dis-pdf-rule svg{flex:none;color:#5363c6;margin-top:2px}
+.paper .dis-pdf-rule small{display:block;font-size:12px;color:#546480}
