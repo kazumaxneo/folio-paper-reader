@@ -111,12 +111,17 @@ async function receive(entry,tmp,signal,progress,phase){
 function manager(engine,engineReady,probe=detect,{runtime,activate,current,unload,desktop=folders}={}){
   const config=path.join(engine,'.folio-vram.json')
   const folder=folders.location(engine)
-  const checked=new Map()
+  const checked=new Map(),borrowed=new Map()
+  let roots
+  function previous(){
+    return roots??=folders.previous(process.env.FOLIO_DESKTOP_EXE,engine)
+  }
   let active=null
-  function modelPath(id){
+  function primary(id){
     if(!folder.dir||typeof id!=='string'||!Object.hasOwn(files,id))throw Error('保存先とモデルを確認してください。')
     return path.join(folder.dir,files[id])
   }
+  function modelPath(id){return borrowed.get(id)||primary(id)}
   function key(id){
     if(typeof id!=='string'||!Object.hasOwn(files,id))return ''
     try{
@@ -129,7 +134,33 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
     const entry=checked.get(id)
     return !!entry?.ok&&!!entry.key&&entry.key===key(id)
   }
-  async function verify(id){
+  const resolving=new Map()
+  function verify(id){
+    if(!Object.hasOwn(files,id))return Promise.resolve(false)
+    if(resolving.has(id))return resolving.get(id)
+    const pending=locate(id).finally(()=>resolving.delete(id))
+    resolving.set(id,pending)
+    return pending
+  }
+  async function locate(id){
+    if(!folder.dir)return false
+    if(folder.dir!==folder.home||fs.existsSync(primary(id))){
+      borrowed.delete(id)
+      return verifyFile(id)
+    }
+    if(borrowed.has(id)&&ready(id))return true
+    for(const root of previous()){
+      const file=path.join(root,files[id])
+      try{if(fs.lstatSync(file).size!==catalog[id].size)continue}catch{continue}
+      borrowed.set(id,file)
+      if(await verifyFile(id))return true
+      borrowed.delete(id)
+      if(folder.dir!==folder.home)return false
+    }
+    borrowed.delete(id)
+    return false
+  }
+  async function verifyFile(id){
     const tag=key(id)
     if(!tag)return false
     const prior=checked.get(id)
@@ -162,6 +193,7 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
   }
   async function info(){
     const start=folder.dir
+    roots=undefined
     const [card,have]=await Promise.all([probe(),list()])
     if(start!==folder.dir)return info()
     const location=folder.state()
@@ -172,7 +204,7 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
       if(!item.source&&!installed)continue
       const conflict=!installed&&location.available&&fs.existsSync(modelPath(id))
       const reason=installed?'':conflict?'既存ファイルが指定版と異なります':!cap?'GPUメモリを確認できません':cap<min?'GPUメモリの上限を超えます':''
-      models.push({id,name,size,min,description,translationOnly,installed,file:item.file,reason,canDownload:location.available&&!!item.source&&!installed&&!reason})
+      models.push({id,name,size,min,description,translationOnly,installed,shared:installed?borrowed.get(id)||null:null,file:item.file,reason,canDownload:location.available&&!!item.source&&!installed&&!reason})
     }
     return {folder:location,device:card?.name||'',total:card?.total||0,limit:cap,runtime:runtime?.spec||null,engineReady:!!engineReady(),models,active:current?.()||null,downloading:active?.id||''}
   }
@@ -188,8 +220,9 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
     }finally{try{fs.unlinkSync(tmp)}catch{}}
   }
   async function download(id,signal,progress){
+    if(await verify(id))return
     const dir=folder.ensure()
-    const entry=catalog[id],dst=modelPath(id)
+    const entry=catalog[id],dst=primary(id)
     const tmp=dst+'.'+randomUUID()+'.part'
     try{
       if(!entry.source)throw Error('対象外のモデルです。')
@@ -266,6 +299,7 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
       await unload?.()
       ctl.signal.throwIfAborted()
       folder.set(next)
+      borrowed.clear()
       checked.clear()
       return send(200,{changed:true})
     }finally{active=null}

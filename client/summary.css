@@ -109,3 +109,24 @@
 @container reader (max-width:350px){
  #plateChoices .sourceTools{position:static;justify-content:start;flex-wrap:wrap}
 }
+
+@container reader (max-width:1390px){
+ body.withPanes header #modes:has(#relatedOpen) button{padding-inline:6px;gap:4px}
+ body.withPanes header #modes #atlasOpen .atlasFull{display:none}
+ body.withPanes header #modes #atlasOpen .atlasShort{display:inline}
+ body.withPanes header #modes #atlasOpen small{display:none}
+}
+@container reader (max-width:1225px){
+ body.withPanes header #modes:has(#relatedOpen) svg{display:none}
+}
+@container reader (max-width:975px){
+ body.withPanes header #modes:has(#relatedOpen) button{gap:0;padding-inline:4px;font-size:12px}
+}
+@container reader (max-width:835px){
+ body.withPanes main>header:has(#relatedOpen){height:auto;flex-wrap:wrap;gap:3px;padding:4px 8px 6px;justify-content:space-between}
+ body.withPanes header #modes:has(#relatedOpen){order:3;flex:1 0 100%;width:100%;max-width:100%;justify-content:space-around;gap:0;padding:2px}
+ body.withPanes header #modes:has(#relatedOpen) button{padding-inline:3px;font-size:clamp(10px,3.15cqw,12px)}
+}
+@container reader (max-width:420px){
+ body.withPanes header #modes #relatedOpen span span{display:none}
+}

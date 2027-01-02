@@ -6,6 +6,7 @@ from pathlib import Path
 ENGINE = Path(os.environ.get("FOLIO_ENGINE_DIR") or Path(__file__).resolve().parent.parent / "engine")
 gate = threading.RLock()
 proc = None
+transport = None
 used = 0
 busy = False
 client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -35,14 +36,15 @@ def startup():
     folder=ENGINE
     config=ENGINE/".folio-model-folder.json"
     if config.is_file(): folder=Path(json.loads(config.read_text("utf8"))["path"])
-    if not binaries or not (folder/"qwen.gguf").is_file():
+    model = folder/"qwen.gguf"
+    if not binaries or not model.is_file():
         raise ValueError("Folioのモデル設定で Qwen3 4B と実行エンジンを追加してください。")
     for device, layers in ([("Vulkan0", "99"), ("none", "0")] if os.name=="nt" else [("none","0")]):
         proc = subprocess.Popen(
             [
                 str(binaries[0]),
                 "-m",
-                str(folder/"qwen.gguf"),
+                str(model),
                 "--host",
                 "127.0.0.1",
                 "--port",
@@ -90,12 +92,13 @@ def startup():
     )
 
 
-def answer(body):
+def answer(body, *, schema=None):
     global used, busy
     with gate:
         busy = True
         try:
-            startup()
+            if transport is None:
+                startup()
             prompt = str(body["prompt"])[:3000]
             data = str(body["data"])[:6000]
             text = str(body.get("q", ""))[:750]
@@ -113,8 +116,13 @@ def answer(body):
                 seed=42,
                 stream=False,
             )
-            if body.get("json"):
+            if schema:
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+                payload["response_format"] = {"type": "json_schema", "json_schema": {"name": "comparison", "schema": schema}}
+            elif body.get("json"):
                 payload["response_format"] = {"type": "json_object"}
+            if transport is not None:
+                return {"text": transport(payload)}
             req = urllib.request.Request(
                 url + "/v1/chat/completions",
                 json.dumps(payload).encode(),

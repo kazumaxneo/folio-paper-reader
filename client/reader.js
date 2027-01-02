@@ -63,11 +63,20 @@ function topMode(i){
   topFrame=requestAnimationFrame(step)
 }
 for(const ev of ['wheel','touchstart','pointerdown','keydown','pagehide'])addEventListener(ev,cancelTop,{passive:true,capture:true})
+function openRelatedPapers(){
+ if(!custom)return
+ const start=rows.slice(0,12).filter(r=>r.p===1).map(r=>readable.source(r)).join(' ').slice(0,3000)
+ const doi=start.match(/\b10\.\d{4,9}\/[-a-z\d._;()/:]+/i)?.[0]?.replace(/[.,;:]+$/,'')
+ const query=(doi||custom.titleEn||typeset.documentTitle()||custom.title||'').slice(0,500)
+ if(window.parent!==window)window.parent.postMessage({type:'folio-related',id:custom.id,query},location.origin)
+ else window.open('/paper#related?'+new URLSearchParams({query}),'_blank','noopener')
+}
 function modeButtons(){
  const selected=sheets.current()||(mode===0&&outline.enabled()?3:mode)
  const items=offline?[0,1,2,4]:[0,3,1,2,4,6,5]
  const labels=['@book-open@ 全文訳','@columns-2@ 対訳','@file-text@ 原文','@list@ 箇条書き','@file@ PDF','@gallery-horizontal-end@ <span class="atlasFull">論文要約の可視化</span><span class="atlasShort">要約図</span><small></small>','@image@ 補足図生成']
  $('modes').innerHTML=items.map(i=>'<button type="button" '+(i===5?'id="atlasOpen" aria-label="論文要約の可視化" ':i===6?'id="supplementOpen" ':i===4?'id="pdfOpen" title="原文PDFを全ページ表示" ':'')+'onclick="topMode('+i+')" aria-pressed="'+(selected===i)+'">'+labels[i]+'</button>').join('')
+ if(!offline&&custom)$('modes').insertAdjacentHTML('beforeend','<button type="button" id="relatedOpen" onclick="openRelatedPapers()" aria-label="関連論文" title="この論文から関連論文を探索">@network@ <span>関連<span>論文</span></span></button>')
  atlas.updateBadge()
 }
 function render(){

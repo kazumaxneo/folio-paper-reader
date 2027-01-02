@@ -3,7 +3,7 @@ import {Languages,Square,RotateCw} from 'lucide-react'
 import {getPDF,hash,key,saved} from './books'
 import {useReaders} from './readers'
 
-export function TranslatePanel({papers,current}){
+export function TranslatePanel({papers,current,revision,modelsDialog}){
  const {refresh}=useReaders()
  const controller=useRef(null),frame=useRef(null)
  const [models,setModels]=useState(null),[model,select]=useState('')
@@ -12,6 +12,13 @@ export function TranslatePanel({papers,current}){
  const items=papers.length?papers:current?[current]:[]
  const [expanded,toggle]=useState(false)
  const visible=!!papers.length||expanded||running
+ const last=useRef(revision)
+ useEffect(()=>{
+  if(last.current!==revision&&!running){
+    last.current=revision
+    setModels(null);select('');retry(v=>v+1)
+  }
+ },[revision,running])
  useEffect(()=>{
   if(!visible){setModels(null);select('');show('');warn([])}
  },[visible])
@@ -85,7 +92,7 @@ export function TranslatePanel({papers,current}){
     </select>
     {!running&&<button title="モデルを再確認" onClick={()=>{select('');setModels(null);retry(reload+1)}}><RotateCw size={14}/></button>}
    </div>
-   {models&&!models.length&&<small>Folioのモデル設定でCodexまたはローカルモデルを準備してください。</small>}
+   <button className="get-weights" disabled={running} onClick={modelsDialog}>モデルの管理・重みをダウンロード</button>
    <small>英語 → 日本語　{papers.length?'チェック順に':''}翻訳のみ</small>
    {papers.length>1&&<details><summary>翻訳する順番</summary><ol>{papers.map(x=><li key={x.uid}>{x.title}</li>)}</ol></details>}
    {running?<button className="btn" onClick={()=>controller.current?.abort()}><Square size={12}/>停止</button>:

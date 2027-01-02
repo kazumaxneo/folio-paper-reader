@@ -93,4 +93,43 @@ function location(engine){
   }
   return {home,state,ensure,set,get dir(){return dir}}
 }
-module.exports={choose,open,location}
+// Scan only Folio installation layouts adjacent to the running desktop app.
+// The result is a read-only search path for GGUF weights, never for executables.
+function previous(executable,home){
+  if(!executable)return []
+  const dirs=new Set()
+  function add(dir){
+    if(!dir||!path.isAbsolute(dir)||/^[\\/]{2}/.test(dir)||path.resolve(dir)===path.resolve(home))return
+    try{if(fs.statSync(dir).isDirectory())dirs.add(dir)}catch{}
+  }
+  function engine(dir){
+    add(dir)
+    try{add(JSON.parse(fs.readFileSync(path.join(dir,'.folio-model-folder.json'),'utf8')).path)}catch{}
+  }
+  let here=path.dirname(executable)
+  if(path.basename(here)==='MacOS')here=path.resolve(here,'../..')
+  const parent=path.dirname(here)
+  const places=new Set([here,parent])
+  if(/^folio(?:$|[-_. ])/i.test(path.basename(parent)))places.add(path.dirname(parent))
+  for(const base of places){
+    add(base)
+    add(path.join(base,'models'))
+    engine(path.join(base,'engine'))
+    try{
+      const names=fs.readdirSync(base,{withFileTypes:true})
+        .filter(e=>e.isDirectory()&&/^folio(?:$|[-_. 0-9])/i.test(e.name))
+        .map(e=>e.name).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))
+      for(const name of names.slice(0,60)){
+        const root=path.join(base,name)
+        for(const f of [root,path.join(root,'Folio'),path.join(root,'Folio.app')]){
+          for(const suffix of ['engine','resources/app/engine','Contents/Resources/app/engine','runtime/engine']){
+            engine(path.join(f,suffix))
+          }
+          add(path.join(f,'models'))
+        }
+      }
+    }catch{}
+  }
+  return [...dirs]
+}
+module.exports={choose,open,location,previous}

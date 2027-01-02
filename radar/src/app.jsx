@@ -25,4 +25,6 @@ createRoot(document.getElementById("root")).render(location.hash.split("?")[0]==
 import "./library.css"
 import "./compact.css"
 import "./genres.css"
+import "./related.css"
+import "./title-tools.css"
 

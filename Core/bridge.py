@@ -1,5 +1,7 @@
 import sys, os, json, threading, subprocess, time, shutil
 from pathlib import Path
+from concurrent.futures import Future
+from itertools import count
 BASE = Path(__file__).resolve().parent
 word_lock = threading.Lock()
 def open_word():
@@ -30,7 +32,7 @@ def open_word():
 root = Path(os.environ["LOCALAPPDATA"])
 home = Path(os.environ.get("FOLIO_RADAR_HOME", root / "FolioRadar"))
 os.environ["RADAR_HOME"] = str(home)
-import papers, local_ai, illustration, discover
+import papers, local_ai, illustration, discover, related
 old = root / "ResearchDeskJP" / "papers.json"
 if not papers.FILE.exists():
     if old.exists() and os.environ.get("FOLIO_IMPORT_LEGACY")=="1":
@@ -43,6 +45,31 @@ def activity(running):
     with output:
         print(json.dumps([0,200,running]),flush=True)
 discover.activity = activity
+
+# The main thread keeps accepting library actions while inference runs.
+inferences = {}
+serial = count(1)
+
+
+def infer(payload):
+    key = next(serial)
+    result = inferences[key] = Future()
+    try:
+        with output:
+            print(json.dumps([-1, key, payload], ensure_ascii=False), flush=True)
+        response = result.result(timeout=195)
+        if "error" in response:
+            raise ValueError(response["error"])
+        return response["text"]
+    except TimeoutError:
+        raise ValueError("ローカルAIの応答がありません。モデル設定を確認してください。") from None
+    finally:
+        inferences.pop(key, None)
+
+
+local_ai.transport = infer
+
+
 def run(task):
     ident, name, data = task
     try:
@@ -50,6 +77,8 @@ def run(task):
             result = open_word()
         elif name == "papers":
             result = discover.action(data)
+        elif name == "related":
+            result = related.action(data)
         elif name == "ask":
             result = local_ai.answer(data)
         elif name == "illustration":
@@ -83,7 +112,13 @@ def maintenance():
 threading.Thread(target=maintenance, daemon=True).start()
 try:
     for line in sys.stdin:
-        threading.Thread(target=run,args=(json.loads(line),),daemon=True).start()
+        task = json.loads(line)
+        if task[0] == -1:
+            future = inferences.get(task[1])
+            if future and not future.done():
+                future.set_result(task[2])
+        else:
+            threading.Thread(target=run,args=(task,),daemon=True).start()
 finally:
     discover.STOP.set()
     local_ai.stop()

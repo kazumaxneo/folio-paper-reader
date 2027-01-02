@@ -150,12 +150,19 @@ async function acquire(id,signal){
   // The fallback uses the same selected model with CPU inference.
   return launch(id,signal,card,0)
 }
-async function complete(id='local',messages,signal,stream){
+async function complete(id='local',messages,signal,stream,brief=false,comparison=null){
   const handle=await acquire(id,signal)
   signal.throwIfAborted()
   const settings=catalog[id].translationOnly?
     {temperature:.7,top_p:id==='hy30'?1:.6,top_k:id==='hy30'?-1:20,repeat_penalty:id==='hy30'?1:1.05,max_tokens:4096}:
     id==='sci'?{reasoning_effort:'low',reasoning_format:'deepseek',reasoning_budget_tokens:160,top_p:.95,top_k:20,repeat_penalty:1}:{}
+  if(brief)Object.assign(settings,{chat_template_kwargs:{enable_thinking:false},max_tokens:480})
+  if(comparison){
+    settings.max_tokens=750
+    settings.temperature=.15
+    settings.response_format=comparison.response_format
+    settings.chat_template_kwargs={enable_thinking:false}
+  }
   const r=await fetch(handle.url+'/v1/chat/completions',{
     method:'POST',headers:handle.headers,signal,
     body:JSON.stringify({messages,temperature:stream ? .22 : .08,max_tokens:stream?1450:3900,stream,...settings})

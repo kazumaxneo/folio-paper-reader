@@ -78,6 +78,16 @@ function Reader({tab:t,active,back,close,refresh,windows}){
  const started=useRef(false),timer=useRef(),stale=useRef(false)
  const [matched,match]=useState(false)
  const frame=useRef(null)
+ useEffect(()=>{
+  if(!active)return
+  function related(e){
+   if(e.origin!==location.origin || e.source!==frame.current?.contentWindow || e.data?.type!=='folio-related')return
+   const detail=t.p&&e.data.id===t.id?t.p:{query:e.data.query}
+   window.dispatchEvent(new CustomEvent('folio-related',{detail}))
+  }
+  window.addEventListener('message',related)
+  return ()=>window.removeEventListener('message',related)
+ },[active,t])
  const {readState}=useReaders()
  useEffect(()=>{
   windows.set(t.id,frame.current)

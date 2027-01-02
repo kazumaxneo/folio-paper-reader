@@ -40,6 +40,29 @@ module.exports=async function testSetup(base){
   // Offline tests only. Never fetch, extract or run a real binary.
   try{
     Object.assign(catalog.hy18,{size:fixture.length,sha:createHash('sha256').update(fixture).digest('hex')})
+    const prior=process.env.FOLIO_DESKTOP_EXE
+    try{
+      const place=fs.mkdtempSync(path.join(base,'versions-'))
+      const old=path.join(place,'Folio-3.2.2/Folio/resources/app/engine')
+      const other=path.join(place,'Folio-3.2.1/Folio.app/Contents/Resources/app/engine')
+      const home=path.join(place,'profile','engine')
+      process.env.FOLIO_DESKTOP_EXE=path.join(place,'Folio-3.3.0','Folio','Folio.exe')
+      for(const d of [old,other])fs.mkdirSync(d,{recursive:true})
+      const bad=Buffer.alloc(fixture.length,99)
+      fs.writeFileSync(path.join(old,saved.file),bad)
+      fs.writeFileSync(path.join(other,saved.file),fixture)
+      const versions=manager(home,()=>true,card)
+      const model=(await versions.info()).models.find(m=>m.id==='hy18')
+      assert.equal(model.shared,path.join(other,saved.file))
+      assert.ok(model.installed&&!model.canDownload)
+      assert.ok(!fs.existsSync(home))
+      fs.writeFileSync(model.shared,bad)
+      assert.equal(await versions.verify('hy18'),false)
+      assert.deepEqual(fs.readFileSync(path.join(old,saved.file)),bad)
+    }finally{
+      if(prior===undefined)delete process.env.FOLIO_DESKTOP_EXE
+      else process.env.FOLIO_DESKTOP_EXE=prior
+    }
     global.fetch=async url=>{
       requests++
       assert.ok(['github.com','huggingface.co'].includes(url.hostname))

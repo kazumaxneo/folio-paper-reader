@@ -3,6 +3,14 @@ const root=process.env.LOCALAPPDATA||path.join(require('os').homedir(),'Library'
 const files=new Map(Object.entries({'/paper':'text/html;charset=utf-8','/radar.js':'text/javascript;charset=utf-8','/radar.css':'text/css;charset=utf-8','/paper.ico':'image/x-icon','/paper.webp':'image/webp','/plates.webp':'image/webp','/newsreader.woff2':'font/woff2'}))
 let child,serial=0,collecting=false
 const pending=new Map()
+// A private request on the bridge's stdio uses the same local inference
+// process as Folio. No model endpoint or credentials cross into the UI.
+async function infer(p,call,payload){
+ let response
+ try{response={text:await exports.inference(payload)}}
+ catch(e){response={error:e.message||'ローカルAIの判定に失敗しました。'}}
+ if(child===p&&p.stdin.writable)p.stdin.write(JSON.stringify([-1,call,response])+'\n')
+}
 function start(){
  if(child)return child
  const p=child=spawn(path.join(__dirname,process.platform==='win32'?'python/python.exe':'python/bin/python3.12'),['-B','-X','utf8','bridge.py'],{cwd:__dirname,windowsHide:true,stdio:['pipe','pipe','ignore'],env:{...process.env,LOCALAPPDATA:root,PYTHONNOUSERSITE:'1',PYTHONIOENCODING:'utf-8'}})
@@ -15,7 +23,7 @@ function start(){
  p.on('error',failed).on('close',failed)
  p.stdin.on('error',failed)
  require('node:readline').createInterface({input:p.stdout}).on('line',line=>{
-  try{const [id,status,data]=JSON.parse(line);if(id===0){collecting=!!data;return}pending.get(id)?.(status,data);pending.delete(id)}catch{p.kill();failed()}
+  try{const [id,status,data]=JSON.parse(line);if(id===0){collecting=!!data;return}if(id===-1){infer(p,status,data);return}pending.get(id)?.(status,data);pending.delete(id)}catch{p.kill();failed()}
  })
  return p
 }
@@ -31,7 +39,7 @@ exports.handle=async(req,res,end,json,origin)=>{
  if(req.url==='/ping')return end(204)
  if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-desk']!=='1'||req.headers['content-type']!=='application/json'||req.socket.remoteAddress!=='127.0.0.1')return end(403)
  const name=req.url.slice(7)
- if(!['papers','ask','illustration','open-word','pmc','pdf'].includes(name))return end(404)
+ if(!['papers','related','ask','illustration','open-word','pmc','pdf'].includes(name))return end(404)
  res.setHeader('Content-Type','application/json;charset=utf-8')
  if(pending.size>=24)return json(429,{error:'実行中の処理の完了をお待ちください。'})
  try{

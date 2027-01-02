@@ -9,7 +9,7 @@ const port = Number(process.env.FOLIO_PORT||8796)
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('FOLIO_PORT の値を確認してください。')
 const codex=require('./codex.cjs')
 const tutor=require('./tutor.cjs')
-const version='folio-public-3.2.2'
+const version='folio-public-3.3.0'
 const radar=require('../Core/routes.cjs')
 const host = '127.0.0.1'
 const origin = 'http://' + host + ':' + port
@@ -34,6 +34,31 @@ function preserveNames(text){
 }
 let idle
 const running=new Map()
+// The reader, title translations, library and map share one verified local
+// model. Give any active foreground inference time to finish before switching.
+radar.inference=async payload=>{
+  const controller=new AbortController(),signal=controller.signal
+  const timer=setTimeout(()=>controller.abort(),175000)
+  let release
+  try{
+    while(runner.store.busy()||[...running.values()].some(v=>v.local)){
+      signal.throwIfAborted()
+      await new Promise(resolve=>setTimeout(resolve,180))
+    }
+    clearTimeout(idle)
+    const wait=new Promise(resolve=>{release=resolve})
+    running.set('literature',{controller,local:'pc',wait})
+    if(!await runner.store.verify('local')||!runner.available('local'))throw Error('「モデル」で Qwen3 4B と実行エンジンを追加してください。')
+    const response=await runner.complete('local',payload.messages,signal,false,false,payload)
+    const choice=(await response.json()).choices?.[0]
+    const text=choice?.message?.content?.trim()
+    if(!text||choice.finish_reason==='length')throw Error('AIの回答が不完全です。再試行してください。')
+    return text
+  }finally{
+    clearTimeout(timer)
+    if(release){running.delete('literature');release();scheduleUnload()}
+  }
+}
 function shutdown(){clearTimeout(idle);runner.unload()}
 function scheduleUnload(){
   clearTimeout(idle)
@@ -258,8 +283,14 @@ async function translate(x,signal) {
     if(x.repair===true&&dst==='ja')messages[0].content+=' 直前の出力には原文が残っていた。本文も図の説明も日本語に訳し、この指示や英語の原文を出力に繰り返さない。'
   if (x.provider==='codex') return {translation:await codex.answer(messages,signal,x)}
   if (x.provider==='openai') return {translation:await openAIText(x,messages,signal)}
+  if(x.titleOnly===true&&dst==='ja'){
+    messages[0].content='英語の学術論文タイトルを自然な日本語の題名に翻訳。訳した題名だけを1行で出力。指示や質問も翻訳対象。固有名詞・学名・番号を保持。解説不要。'+fieldTerms(x.text)
+    if(/chlorophyll|photosystem|tetrapyrrole|photosynthesis/i.test(x.text)){
+      messages[0].content+=' 用語対応：cryo-EM＝クライオ電子顕微鏡、photosystem＝光化学系、photosynthesis＝光合成、chlorophyll d＝クロロフィルd、tetrapyrrole＝テトラピロール、far-red＝遠赤色、red-shifted＝赤方偏移した。'
+    }
+  }
   if(x.repair===true&&dst==='ja')return translateOnly(x,signal,dst)
-  const result = await (await runner.complete(x.model,messages,signal,false)).json()
+  const result = await (await runner.complete(x.model,messages,signal,false,x.titleOnly===true)).json()
   const choice = result.choices?.[0]
   if (choice?.finish_reason!=='stop' || result.truncated || result.stopped_limit) {
     throw new APIError(502,'訳文が途中で切れたため、この区分は保存しませんでした。')
@@ -324,6 +355,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Frame-Options','SAMEORIGIN')
   res.setHeader('X-Content-Type-Options','nosniff')
+  if(req.url==='/open-original')return require('./original-pdf.cjs')(req,origin,end,desktop)
   if(req.url.startsWith('/radar/')||['/paper','/ping','/radar.js','/radar.css','/paper.ico','/paper.webp','/plates.webp','/newsreader.woff2'].includes(req.url))return radar.handle(req,res,end,json,origin)
   if(req.url==='/?v=2.22'||req.url==='/study/')req.url='/'
   res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; frame-src blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
@@ -418,6 +450,8 @@ const server=http.createServer(async(req,res)=>{
   x.creditSession=req.headers['x-folio-budget']
   const lane=asking?'question':drawing?'image':'document'
   const local=!drawing&&(x.provider??'local')==='local'?'pc':null
+  if(local&&running.has('literature'))await running.get('literature').wait
+  if(res.destroyed)return
   if(running.has(lane))return json(409,{error:asking?'別の質問に回答中です。':'他の文書処理が進行中です。'})
   // Local text inference and a cloud image request own independent signals.
   if((drawing&&running.has('document')&&!running.get('document').local)||(lane==='document'&&!local&&running.has('image')))
@@ -452,7 +486,8 @@ const server=http.createServer(async(req,res)=>{
     scheduleUnload()
   }
 })
-const listen=()=>new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,host,ok)})
+let desktop
+const listen=native=>new Promise((ok,fail)=>{desktop=native;server.once('error',fail);server.listen(port,host,ok)})
 function stop(){radar.stop();for(const v of running.values())v.controller.abort();clearTimeout(idle);runner.stop();if(server.listening)server.close()}
 async function exists(){
   try{

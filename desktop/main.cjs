@@ -26,8 +26,9 @@ else {
    // Keep downloaded weights outside signed application resources after an update.
    const portable=path.join(__dirname,'engine')
    process.env.FOLIO_ENGINE_DIR ||= fs.existsSync(portable)?portable:path.join(app.getPath('userData'),'engine')
+   process.env.FOLIO_DESKTOP_EXE=app.getPath('exe')
    service=require('./server/service.cjs')
-   await service.listen()
+   await service.listen({app,shell})
    session.defaultSession.setPermissionRequestHandler((_,permission,cb)=>cb(permission==='clipboard-sanitized-write'))
    Menu.setApplicationMenu(Menu.buildFromTemplate([
      ...(process.platform==='darwin'?[{role:'appMenu'}]:[]),

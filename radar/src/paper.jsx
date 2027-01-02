@@ -1,6 +1,8 @@
 import {matches,years} from './catalog.mjs'
 import {Filters,EditRecord,Actions,download,menuAt} from './organize'
 import {ReadPaper} from "./readers";
+import {Related} from './related'
+import {Network} from 'lucide-react'
 import {bookId} from './books'
 import {FolioBadges} from './folio-badges'
 import {paperStatus} from './folio-state.mjs'
@@ -10,6 +12,8 @@ import {Columns} from './columns'
 import {ReferenceShelf,ReferenceDialog,changeList,ListActions} from './references'
 import {BookPlus,ListMinus} from 'lucide-react'
 import {views,PAGE_SIZE,tones as colors,useShelf,readIn,collections,Section,makeSections,News,Discovery,Folders} from './library'
+import {TitleTools,useTitles,WeightManager} from './title-tools'
+import {OriginalButton,useOriginal} from './original'
 import {TranslatePanel} from './translate-panel'
 import {Metrics,BatchBar} from './metrics'
 import {FolderPlus,Folder,CheckCheck,Settings,MoreHorizontal,Layers,ChevronDown} from 'lucide-react'
@@ -196,7 +200,7 @@ function Config({ d, save, close }) {
     </Modal>
   );
 }
-function Detail({ p, d, patch, rate, working, rating, genreTags, ratingLabel }) {
+function Detail({ p, titles, d, patch, rate, working, rating, genreTags, ratingLabel }) {
   const [more, details] = useState(false);
   const [note, set] = useState(d.notes[p.uid] || ""),
     [busy, run] = useState(false);
@@ -253,20 +257,20 @@ function Detail({ p, d, patch, rate, working, rating, genreTags, ratingLabel }) 
         modes={[
           [
             "要約",
-            summary
-              ? "再生成する"
-              : p.abstract
-                ? "抄録を日本語で要約"
-                : "タイトルを日本語に翻訳",
+            !p.abstract
+              ? titles.label(p)!==p.title ? "原題に戻す" : "タイトルを日本語に翻訳"
+              : summary ? "再生成する" : "抄録を日本語で要約",
           ],
           ["関連度", "AIで評価"],
         ]}
         onRun={(i) => {
           details(true);
-          return i ? rate([p]) : summarize();
+          if(i)return rate([p])
+          if(!p.abstract)return titles.label(p)!==p.title?titles.restore():titles.translate([p])
+          return summarize();
         }}
-        busy={!!working || busy}
-        running={busy ? "読解中…" : working}
+        busy={!!working || busy || (!p.abstract&&titles.running)}
+        running={busy ? "読解中…" : working || (!p.abstract&&titles.running ? "翻訳中…" : "")}
         phase={2}
       />
       <div className="row wrap">
@@ -277,7 +281,7 @@ function Detail({ p, d, patch, rate, working, rating, genreTags, ratingLabel }) 
         ))}
         {p.oa && <span className="pill mint">Open Access</span>}
       </div>
-      <h2>{p.title}</h2>
+      <h2 title={p.title}>{titles.label(p)}</h2>
       {genreTags}
       <button
         className="paper-toggle"
@@ -418,6 +422,25 @@ export default function Paper() {
     [err, error] = useState(""),
     [working, rating] = useState("");
   const shelf=useShelf(d,set)
+  const titles=useTitles(),original=useOriginal()
+  const [models,manageModels]=useState(false),[modelRevision,checkModels]=useState(0)
+  const [explore, openExplorer] = useState(null)
+  useEffect(() => {
+    function show(e) { if(e.detail) openExplorer(e.detail) }
+    window.addEventListener('folio-related', show)
+    function fromReader(){
+      if(!location.hash.startsWith('#related?'))return
+      const query = new URLSearchParams(location.hash.slice(9)).get('query')
+      if(query) openExplorer({query:query.slice(0,500)})
+      history.replaceState(null,'',location.pathname)
+    }
+    fromReader()
+    window.addEventListener('hashchange',fromReader)
+    return () => {
+      window.removeEventListener('folio-related', show)
+      window.removeEventListener('hashchange', fromReader)
+    }
+  }, [])
   const [pane,navigate]=useState('feed')
   const dragging=useRef(null)
   async function fileInto(e,g){
@@ -626,7 +649,7 @@ export default function Paper() {
         (view!=='digest'||!batch||batch.ids.includes(p.uid)) &&
         (only==='any'||(only==='missing'&&!p.available)||(only==='pdf'&&p.available)||(only==='todo'&&!p.results)||(only==='translated'&&p.progress?.translations)||(only==='art'&&p.progress?.figures)||(only==='active'&&p.work.live)||(only==='pending'&&p.work.waiting)||(only==='partial'&&p.work.partial)||(only==='complete'&&p.work.finished)||(only==='readyText'&&p.work.tx.style==='done')||(only==='readyArt'&&p.work.pic.style==='done')||(only==='unfiled'&&!categories(p).length)) &&
         (!topic || p.topics.includes(topic)) &&
-        [p.title, p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name),...p.genreNames]
+        [p.title, titles.label(p), p.doi, p.journal, p.authors, p.pubYear, p.date, p.abstract, p.pmid, p.pmcid, d.notes[p.uid],...p.topics,...categories(p).map(c=>c.name),...p.genreNames]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()),
@@ -751,9 +774,10 @@ export default function Paper() {
                   }}
                   className={"entry panel " + (selected ? "selected" : "")+(picked.has(a.uid)?" ticked":"")}
                   key={a.uid}
-                  onClick={() => {
+                  onClick={e => {
                     open(a.uid);
                     navigate('read')
+                    if(original.mode==='pdf'&&!e.target.closest('button,input,select,a,.paper-actions'))original.open(a)
                     document.querySelector('.reading')?.scrollTo(0,0)
                     if (!d.seen.includes(a.uid)) patch("seen", a.uid, true);
                   }}
@@ -761,7 +785,7 @@ export default function Paper() {
                   <input type="checkbox" aria-label={'選択 '+a.title} checked={picked.has(a.uid)} onClick={e=>e.stopPropagation()} onChange={()=>mark([a])}/>
                   {manuscript&&<small className="ref-num">{refIndex.get(a.uid)}</small>}
                   <div className="paper-lines">
-                    <h3 title={a.title}>{!d.seen.includes(a.uid)&&<i className="dot"/>}{a.title}</h3>
+                    <h3 title={a.title}>{!d.seen.includes(a.uid)&&<i className="dot"/>}{titles.label(a)}</h3>
                     <div className="paper-sub"><div className="paper-meta">
                      <span className="paper-author cut" title={'筆頭著者　'+first}>{first}</span>
                      <time title={'出版年　'+year+'　初回公開 '+a.date}>{year}</time>
@@ -815,6 +839,8 @@ export default function Paper() {
           <p>
             論文をクリックすると未読から外れます。読了には数えません。しおりか自分のメモが付いている論文は保存済みに残ります。表示条件に一致する全ページをCSVまたはRISで保存できます。
           </p>
+          <h3>タイトル翻訳・PDF・関連論文</h3>
+          <p>右上の「モデル」で重みを取得します。「タイトル翻訳」はチェックした文献、選択した1件、表示中の文献を対象にします。「原題に戻す」でいつでも元の表示に切り替わります。タイトルをクリックするとPDFが開きます。右欄で「選択のみ」にも変更できます。「関連論文」では共通点や研究の違いを確認して文献を追加できます。</p>
           <h3>Folioで精読</h3><p>「Folioで精読」でEurope PMCとPMCの公開アーカイブに論文IDを照会し、見つからない場合はDOIや文献ページから公開PDFを探します。手元のファイルは「PDFを選択」で、以前に取り込んだPDFは「本棚」で紐付けられます。画面上部のFolioから複数PDFをまとめて処理できます。</p><h3>Wordで引用</h3>
           <p>
             論文の「引用」を本文にドラッグします。クリックするとWord用の引用をコピーします。「連携・更新」から専用テンプレートを追加し、Wordの「Paper Radar」→「引用を更新」を押します。テンプレートを使わない場合は「アプリで更新」で保存した原稿を選びます。
@@ -854,6 +880,7 @@ export default function Paper() {
             )}
           </button>
           <button className="primary lib-ai" disabled={!d} onClick={()=>news(d.discovery.genreIds?.length?undefined:genre?.id)}><Sparkles/>AI新着</button>
+          <button className="btn rel-open" disabled={!d} onClick={()=>openExplorer(p||{query:''})} aria-label="関連論文" title="選択した論文から関連論文を探索"><Network/><span>関連論文</span></button>
         </>
       }
     >
@@ -1060,7 +1087,8 @@ export default function Paper() {
             />}
           </section>
           <aside className="pane scroll reading" id="paper-details">
-            <TranslatePanel papers={selected} current={p}/>
+            <TitleTools titles={titles} items={selected.length?selected:p?[p]:[]} shown={shown} models={()=>manageModels(true)}/>
+            <TranslatePanel papers={selected} current={p} revision={modelRevision} modelsDialog={()=>manageModels(true)}/>
             <Metrics d={d} genres={genres} rows={rows} all={all} manual={manual} themes={themes} shelf={shelf} jump={jump}/>
             {p&&<div className="lib-file-actions row wrap">
              <button aria-pressed={shelf.readIds.has(p.uid)} onClick={()=>shelf.mark([p.uid],!shelf.readIds.has(p.uid))}><CheckCheck size={16}/>{shelf.readIds.has(p.uid)?'今月読了済み':'読了にする'}</button>
@@ -1068,11 +1096,13 @@ export default function Paper() {
              {!!d.seen.includes(p.uid)&&<button onClick={()=>patch('seen',p.uid,false)}>未読に戻す</button>}
             </div>}
             {p&&!p.work.idle&&<FolioBadges paper={p} detail/>}
+            {p&&<OriginalButton reader={original} p={p}/>}
             {p && <ReadPaper key={"open:"+p.uid} paper={p}/>}
             <WordTools paper={p} manuscript={manuscript?.id} />
             {p ? (
               <Detail
                 key={p.uid}
+                titles={titles}
                 p={p}
                 d={d}
                 patch={patch}
@@ -1099,6 +1129,8 @@ export default function Paper() {
           {settings && <Config d={d} close={() => edit(false)} save={update} />}
         </main>
       )}
+      {models&&<WeightManager close={()=>{manageModels(false);checkModels(n=>n+1)}}/>}
+      {d && explore && <Related origin={explore} data={d} update={set} close={()=>openExplorer(null)}/>}
     </Shell>
   );
 }

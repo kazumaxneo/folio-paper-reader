@@ -6,7 +6,7 @@ out.mkdir(exist_ok=True)
 def archive(platform):
     mac=platform.startswith('macOS')
     folder=Path('.build')/platform/('Folio.app' if mac else 'Folio')
-    archive=out/('Folio-3.2.2-'+platform+'.zip')
+    archive=out/('Folio-3.3.0-'+platform+'.zip')
     if mac:
         subprocess.run(['ditto','-c','-k','--norsrc','--keepParent',folder,archive],check=True)
     else:
@@ -26,7 +26,7 @@ def archive(platform):
         if not mac:
             assert z.read(prefix+'Word連携/PaperRadar.dotm')==Path('Word連携/PaperRadar.dotm').read_bytes()
             assert z.read(prefix+'Word連携/引用の見本.docx')==Path('Word連携/引用の見本.docx').read_bytes()
-        assert json.loads(z.read(prefix+'package.json'))['version']=='3.2.2'
+        assert json.loads(z.read(prefix+'package.json'))['version']=='3.3.0'
         assert z.read(prefix+'Core/dist/radar.js')==Path('Core/dist/radar.js').read_bytes()
         assert z.read(prefix+'main.cjs')==Path('desktop/main.cjs').read_bytes()
         assert ('Folio.app/Contents/MacOS/Folio' if mac else 'Folio/Folio.exe') in names

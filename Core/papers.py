@@ -106,6 +106,10 @@ def collect(topic, days, oa=False, limit=35, rules=None):
             if attempt == 2:
                 raise
             time.sleep(2**attempt)
+    return records(res, label)
+
+
+def records(res, label=None):
     if "resultList" not in res:
         raise ValueError("検索結果を取得できません")
     out = []
@@ -145,7 +149,7 @@ def collect(topic, days, oa=False, limit=35, rules=None):
                 openPDF=[u["url"] for u in (a.get("fullTextUrlList") or {}).get("fullTextUrl",[]) if u.get("url") and u.get("documentStyle","").lower()=="pdf" and u.get("availabilityCode") in ("OA","F")][:4],
                 oa=a.get("isOpenAccess") == "Y",
                 tool=tool,
-                topics=[label],
+                topics=[label] if label else [],
             )
         )
     return out
