@@ -13,7 +13,7 @@ function Ring({n,total,label,onClick,caption}){
   <span>{label}</span><strong>{n}<small> 本</small></strong><small>{caption}</small>
  </button>
 }
-export function Metrics({shelf,d,rows,all,manual,themes,jump}){
+export function Metrics({shelf,d,rows,all,manual,themes,genres,jump}){
  const [tab,pick]=useState(localStorage.getItem('radar:metric')||'読了')
  const [goal,edit]=useState(null)
  const months=Array.from({length:6},(_,i)=>{
@@ -21,11 +21,11 @@ export function Metrics({shelf,d,rows,all,manual,themes,jump}){
   return {key,n:Object.keys(d.readingLog).filter(k=>readIn(d,k,key)).length}
  })
  const max=Math.max(1,...months.map(x=>x.n))
- const cats=tab==='カテゴリー'?manual:themes
+ const cats=tab==='ジャンル'?[...genres].sort((a,b)=>b.members.size-a.members.size):tab==='カテゴリー'?manual:themes
  const unique=new Set(cats.flatMap(c=>[...c.members])).size
  const largest=Math.max(1,...cats.map(c=>c.members.size))
  return <div className="lib-metrics">
- <div className="lib-segments" aria-label="統計の種類"><Lens target="button[aria-pressed=true]"/>{['読了','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>{pick(x);localStorage.setItem('radar:metric',x)}}>{x}</button>)}</div>
+ <div className="lib-segments" aria-label="統計の種類"><Lens target="button[aria-pressed=true]"/>{['読了','ジャンル','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>{pick(x);localStorage.setItem('radar:metric',x)}}>{x}</button>)}</div>
  {tab==='読了'?<div className="lib-graph">
   <Ring n={shelf.readIds.size} total={d.goal} label="今月の読了" caption={'目標 '+d.goal+' 本'} onClick={()=>jump('read')}/>
   <div className="lib-stats">
@@ -35,7 +35,7 @@ export function Metrics({shelf,d,rows,all,manual,themes,jump}){
   </div>
  </div>:tab==='掲載数'?<Meter series={publications(rows)}/>:<div className="lib-graph">
   <Ring n={unique} total={all.length} label="分類済み" caption={'全 '+all.length+' 本'} onClick={()=>jump('all')}/>
-  <div className="lib-cats scroll">{cats.map(c=><button key={c.id} onClick={()=>tab==='カテゴリー'?jump('folder',c.id):jump('theme',c.name)}>
+  <div className="lib-cats scroll">{cats.map(c=><button key={c.id} onClick={()=>tab==='ジャンル'?jump('genre',c.id):tab==='カテゴリー'?jump('folder',c.id):jump('theme',c.name)}>
    <span className="cut">{c.name}</span><b>{c.members.size}</b>
    <i style={{background:c.color,width:(100*c.members.size/largest)+'%'}}/>
   </button>)}
@@ -48,7 +48,7 @@ export function Metrics({shelf,d,rows,all,manual,themes,jump}){
  </div></Modal>}
  </div>
 }
-export function BatchBar({papers,clear,organize,reference,shelf}){
+export function BatchBar({papers,clear,organize,reference,genre,shelf}){
  const {enqueue}=useReaders()
  const [preview,review]=useState(false)
  const [job,set]=useState(null),ctrl=useRef(null)
@@ -88,6 +88,7 @@ export function BatchBar({papers,clear,organize,reference,shelf}){
     <button className="primary" onClick={()=>review(false)}>確認</button>
    </div></Modal>}
    <button className="btn" onClick={reference}><BookOpen size={15}/>参考文献に追加</button>
+   <button className="btn" onClick={genre}><Library size={15}/>ジャンル</button>
    <button className="btn" onClick={organize}><FolderPlus size={15}/>分類</button>
    <button className="btn" onClick={()=>shelf.mark(papers.filter(p=>!shelf.readIds.has(p.uid)).map(p=>p.uid),true)} disabled={papers.every(p=>shelf.readIds.has(p.uid))}><CheckCheck size={15}/>読了</button>
    <button className="primary" onClick={begin}><Languages size={16}/>Folioで一括翻訳</button>

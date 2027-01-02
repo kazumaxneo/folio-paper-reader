@@ -1,6 +1,13 @@
-# Paper Radar × Folio 3.1.0
+# Paper Radar × Folio 3.2.0
 
-[GitHub Releases](https://github.com/kazumaxneo/folio-paper-reader/releases/tag/v3.1.0) でお使いの端末の ZIP を選び、書き込み可能なフォルダに展開してください。Apple Silicon は macOS-arm64、Intel Mac は macOS-x64、Windows は Windows-x64 です。
+[GitHub Releases](https://github.com/kazumaxneo/folio-paper-reader/releases/latest) でお使いの端末の ZIP を選び、書き込み可能なフォルダに展開してください。Apple Silicon は macOS-arm64、Intel Mac は macOS-x64、Windows は Windows-x64 です。
+
+## 3.2 のジャンル
+
+- 左の「ジャンル」から標準48種類と自作ジャンルを検索できます。ピンで固定し、名前を押すと文献を絞り込みます。「ジャンル別」表示と右欄のグラフにも反映されます。
+- ＋で新しいジャンルを作ります。タイトル・抄録を対象に、いずれかの語、すべての語、除外語を組み合わせてください。既存の文献にも適用されます。ドラッグ登録や手動での除外が優先されます。
+- 「AI新着」→「ジャンルで取得」で分野を複数指定できます。上限は1ジャンルごとの件数です。絞り込みはキーワード一致またはAIの分野判定です。検索語はEurope PMCに送信されます。取得した論文は重複を除いて保存され、翻訳・図解は自動で始まりません。
+- 「蔵書をAI判定」は選択した文献や保存済み文献のタイトル・抄録をローカルAIで判定します。未判定の文献は自動でAI該当にはなりません。AIの判定は目安です。元の分類、訳文や原稿別リストは保持されます。
 
 ## 3.1 の文献一覧
 
