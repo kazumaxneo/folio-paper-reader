@@ -1,3 +1,4 @@
+import {Dial} from './meter'
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {BookOpen,CalendarRange,ChartNoAxesGantt,ChevronRight,Hand,Maximize2,Minimize2,Minus,Orbit,Plus,RotateCcw,Scan,X} from 'lucide-react'
 import {author,year,tone,route,why,heading,strokeScale,strokes,factors} from './graph-metrics.mjs'
@@ -272,6 +273,7 @@ export function MapView({graph,items,links,selected,pair,lines,setLines,weight,s
       <label>太さ<select aria-label="線の太さ" value={weight} onChange={e=>setWeight(+e.target.value)}>
         <option value="0.65">細め</option><option value="1">標準</option><option value="1.45">太め</option>
       </select></label>
+      <div className="edge-dial"><Dial dial={{value:threshold,label:'エッジ下限',change:filter,hint:'関連度がこの点数以上の線を表示'}}/></div>
       <label title="表示する関連度の下限">下限
         <input type="range" aria-label="関連度の下限" min="0" max="100" step="1" value={threshold} onChange={e=>filter(+e.target.value)}/>
         <output>{threshold}点</output>

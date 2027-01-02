@@ -166,7 +166,7 @@ export function useTitles(){
     }catch(e){if(!signal.aborted)report(e.message)}
     finally{busy(false);active.current=null}
   }
-  return {translated,running,status,translate,restore,label:p=>translated&&p?cached(p)||p.title:p?.title}
+  return {translated,running,status,translate,restore,stop(){if(active.current){active.current.abort();report('停止しました。')}},label:p=>translated&&p?cached(p)||p.title:p?.title}
 }
 
 export function TitleTools({titles,items,shown,models}){

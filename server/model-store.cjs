@@ -148,7 +148,7 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
       borrowed.delete(id)
       return verifyFile(id)
     }
-    if(borrowed.has(id)&&ready(id))return true
+    if(borrowed.has(id)&&ready(id)&&!checked.get(id).fresh)return true
     for(const root of previous()){
       const file=path.join(root,files[id])
       try{if(fs.lstatSync(file).size!==catalog[id].size)continue}catch{continue}
@@ -164,8 +164,13 @@ function manager(engine,engineReady,probe=detect,{runtime,activate,current,unloa
     const tag=key(id)
     if(!tag)return false
     const prior=checked.get(id)
-    if(prior?.key===tag)return prior.promise
-    const entry={key:tag,ok:false}
+    if(prior?.key===tag&&!prior.fresh)return prior.promise
+    // A same-size rewrite can share the previous filesystem timestamp tick.
+    // Revalidate on the next lookup if this check began near the last write.
+    const stat=await fs.promises.lstat(modelPath(id)).catch(()=>null)
+    if(!stat)return false
+    const fresh=Date.now()-Math.max(stat.mtimeMs,stat.ctimeMs)<1000
+    const entry={key:tag,ok:false,fresh}
     entry.promise=(async()=>{
       try{
         const hash=createHash('sha256')

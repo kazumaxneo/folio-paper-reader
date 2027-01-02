@@ -1,6 +1,6 @@
 {
   "name": "folio-paper-reader",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "private": true,
   "description": "A local PDF reader for English and Japanese with optional on-device language models.",
   "engines": {

@@ -1,8 +1,8 @@
 import React,{createContext,useContext,useState,useRef,useEffect} from 'react'
-import {BookOpen,ArrowLeft,Files,X,FolderOpen,CheckCheck} from 'lucide-react'
+import {BookOpen,ArrowLeft,Files,X,CheckCheck} from 'lucide-react'
 import {Cite} from './word'
 import {Modal,notice,fail} from './ui'
-import {key,shelfBooks,saved,bookId,exists,getPDF,hash} from './books'
+import {key,saved,bookId,exists,getPDF,hash} from './books'
 const Context=createContext(null)
 export const useReaders=()=>useContext(Context)
 export function FolioHome(){
@@ -13,39 +13,18 @@ export function FolioHome(){
  <option value="" disabled>精読中 {tabs.length}</option>
  {tabs.map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select>}</div>
 }
-function BookPicker({paper:p,close}){
- const {show,refresh}=useReaders()
- const [books,list]=useState(null),[q,change]=useState('')
- useEffect(()=>{shelfBooks().then(list).catch(e=>{list([]);fail(e)})},[])
- const normalized=s=>s.normalize('NFKC').toLowerCase().replace(/[\s.,:;。・-]/g,'')
- const matches=b=>normalized(b.title)===normalized(p.title)
- function link(b){
-  if(saved(p)!==b.id&&!confirm('この文献と本棚のPDFを紐付けますか？\n\n文献　'+p.title+'\n\n本棚　'+b.title))return
-  localStorage.setItem(key(p),b.id)
-  refresh();close();show({id:b.id,p,title:p.title})
- }
- return <Modal title="Folioの本棚から選択" close={close}>
-  <div className="stack book-picker">
-   <p>文献　{p.title}</p>
-   <p className="hint">同じ論文を選ぶと、以前の訳文や図解を引き継げます。原稿の版やタイトルも確認してください。</p>
-   <input type="search" placeholder="本棚のタイトルを検索" value={q} onChange={e=>change(e.target.value)}/>
-   {!books?'読み込み中…':books.length?books.filter(b=>normalized(b.title).includes(normalized(q))).sort((a,b)=>Number(matches(b))-Number(matches(a))).map(b=>
-    <button key={b.id} onClick={()=>link(b)}><span>{b.title}</span><small>{b.count}ページ　{matches(b)?'タイトル一致':''} {saved(p)===b.id?'紐付け済み':''}</small></button>):<small>このブラウザの本棚にPDFはありません。「PDFを選択」から取り込めます。</small>}
-  </div>
- </Modal>
-}
-export function ReadPaper({paper:p}){
+export function ReadPaper({paper:p,children}){
  const {show,tabs}=useReaders()
- const pick=useRef(null),ctrl=useRef(null)
- const [pickBook,chooseBook]=useState(false),[busy,set]=useState(false),[msg,tell]=useState('')
- const linked=saved(p)
+ const ctrl=useRef(null)
+ const [busy,set]=useState(false),[msg,tell]=useState('')
+ const linked=p&&saved(p)
  useEffect(()=>()=>ctrl.current?.abort(),[])
- async function read(file){
+ async function read(){
   if(busy)return
   const signal=(ctrl.current=new AbortController()).signal
   set(true);tell('')
   try{
-   if(!file){
+   {
     const opened=tabs.find(t=>t.p?.uid===p.uid&&(!linked||linked===t.id))
     if(opened)return show(opened)
     const id=bookId(p)
@@ -54,8 +33,8 @@ export function ReadPaper({paper:p}){
      localStorage.setItem(key(p),id)
      return show({id,p,title:p.title})
     }
-    file=await getPDF(p,signal)
    }
+   const file=await getPDF(p,signal)
    const id=await hash(file)
    signal.throwIfAborted()
    if(linked&&linked!==id&&!confirm('この文献に紐付けるPDFを変更しますか？ 元のPDFは本棚に残ります。'))return
@@ -66,12 +45,9 @@ export function ReadPaper({paper:p}){
   }catch(e){if(!signal.aborted)tell(e.message||'PDFを開けませんでした。別のファイルを選んでください。')}
   finally{set(false)}
  }
- return <div className="radar-read">
- <button className="primary" disabled={busy} onClick={()=>read()}><BookOpen size={16}/>{busy?'PDFを確認中…':p.progress?.book?'精読を再開':'Folioで精読'}</button>
- <input hidden type="file" accept="application/pdf,.pdf" ref={pick} onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)read(f)}}/>
- <button className="btn" onClick={()=>busy?ctrl.current.abort():pick.current.click()}><FolderOpen size={15}/>{busy?'中止':linked?'PDFを変更':'PDFを選択'}</button>
- <button className="btn choose-book" disabled={busy} title="以前の訳文・図解を本棚から読み込む" onClick={()=>chooseBook(true)}><Files size={15}/>本棚</button>
- {pickBook&&<BookPicker paper={p} close={()=>chooseBook(false)}/>}
+ return <div className="radar-read paper-launch">
+ <button className="primary" disabled={!p} onClick={()=>busy?ctrl.current.abort():read()} title={busy?'PDFの取得を中止':'選択した論文をFolioの翻訳画面で開く'}><BookOpen size={15}/>{busy?'取得を中止':'Folioで翻訳'}</button>
+ {children}
  {msg&&<small role="status">{msg}</small>}</div>
 }
 function Reader({tab:t,active,back,close,refresh,windows}){

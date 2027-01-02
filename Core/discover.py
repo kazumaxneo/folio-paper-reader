@@ -76,6 +76,10 @@ def evaluate(p,topics):
     if not 0<=score<=100 or not result.get('why'): raise ValueError('score')
     return {'score':score,'why':str(result['why'])[:420],'source':p['title']}
 
+def search_depth(cfg, base, maximum=150):
+    # 50 retains the previous candidate pool. Keep the requested output cap independent.
+    return max(cfg['limit'],min(maximum,round(base*(0.5+cfg.get('breadth',50)/100))))
+
 def pool_limit(cfg):
     # Search beyond the requested count. Do not treat OA metadata as proof.
     if cfg['pdfOnly']: return min(150,max(35,cfg['limit']*5))
@@ -87,7 +91,9 @@ def collect(cfg, topics, digest, prefix='', rules=None):
     days=now.day if cfg['period']=='month' else int(cfg['period'])
     cutoff=str(now-dt.timedelta(days=days-1))
     digest.update(start=cutoff,end=str(now))
-    poolsize=cfg.get('candidates') or pool_limit(cfg)
+    poolsize=search_depth(cfg,cfg.get('candidates') or pool_limit(cfg),225)
+    if cfg.get('breadth',50)<25:
+        rules=dict(rules or {},field='title')
     out={}
     failed=0
     report(prefix+'Europe PMC を検索',0,len(topics))
@@ -155,7 +161,7 @@ def collect_genres(cfg, topics, digest, subjects, pdfs):
         items=pdfs.candidates(items)
         ranked=cfg['rank']=='ai'
         if ranked:
-            items=items[:max(12,cap) if pdfs.required else cap]
+            items=items[:search_depth(cfg,max(12,cap) if pdfs.required else cap,90)]
         elif not strict:
             items=pdfs.choose(items,cfg['limit'],prefix)
         scores={}
@@ -275,7 +281,7 @@ def run(cfg,topics,subjects=None):
             if cfg['rank']=='new':
                 items=pdfs.choose(items,cfg['limit'])
             elif cfg['ai']:
-                items=items[:min(60,max(12,2*cfg['limit']))]
+                items=items[:search_depth(cfg,min(60,max(12,2*cfg['limit'])),90)]
 
             if cfg['ai']:
                 failed=0
@@ -375,6 +381,8 @@ def action(body):
 
 def _action(body):
     op=body.get('op')
+    if op=='importPdf':
+        return library.import_pdf(body)
     if op=='pulse': return pulse()
     if op=='discover': return start(bool(body.get('manual')))
     if op=='classify': return start_classification(body)

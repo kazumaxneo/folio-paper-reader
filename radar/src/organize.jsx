@@ -8,14 +8,17 @@ export function download(items,name,format='ris'){
  if(!items.length)return notice('対象の文献がありません。')
  save((name||'Folio').replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'.'+format,serialize(items,format))
 }
-export function Filters({all,value:f,update}){
+export function Filters({all,value:f,update,reset,index,active}){
  const years=[...new Set(all.map(yearOf).filter(Boolean))].sort().reverse()
  const field=k=>({value:f[k]||'',onChange:e=>update({...f,[k]:e.target.value})})
  return <div className="field-filters">
   <select aria-label="出版年" {...field('year')}><option value="">出版年</option>{years.map(y=><option key={y} value={y}>{y}年</option>)}</select>
   <select aria-label="出版月" {...field('month')}><option value="">月</option>{Array.from({length:12},(_,i)=><option key={i} value={String(i+1).padStart(2,'0')}>{i+1}月</option>)}</select>
-  {Object.entries({authors:'著者',title:'タイトル',abstract:'抄録のキーワード'}).map(([k,v])=><input key={k} type="search" aria-label={v} placeholder={v} {...field(k)}/>)}
-  <button type="button" onClick={()=>update({})}>解除</button>
+  <label><input type="checkbox" checked={!f.includeAbstract&&!f.includePdf} onChange={()=>update({...f,includeAbstract:false,includePdf:false})}/>タイトルのみ</label>
+  <label><input type="checkbox" checked={!!f.includeAbstract} onChange={e=>update({...f,includeAbstract:e.target.checked})}/>抄録も含める</label>
+  <label title="保存済みPDFの文字を検索します"><input type="checkbox" checked={!!f.includePdf} onChange={e=>update({...f,includePdf:e.target.checked})}/>PDF全文も含める</label>
+  <button type="button" onClick={reset}>解除</button>
+  {active&&<small role="status">{index.total?(index.done<index.total?'PDFを検索中 '+index.done+' / '+index.total:'PDF検索完了 '+(index.total-index.failed)+'件')+(index.failed?'（読取不可 '+index.failed+'件）':''):'検索できるPDFなし'}</small>}
  </div>
 }
 export function menuAt(e,options){

@@ -4,7 +4,12 @@ export const yearOf=p=>String(p.pubYear||p.date||'').match(/^\d{4}/)?.[0]||''
 export function matches(p,f){
  const date=String(p.date||'').slice(0,7)
  return (!f.year||yearOf(p)===f.year)&&(!f.month||date.slice(5,7)===f.month)
-  && ['authors','abstract','title'].every(k=>!f[k]||norm(f[k]).split(/\s+/).every(w=>norm(p[k]).includes(w)))
+}
+export const normalizeSearch=norm
+export function containsTerms(p,title,fields,terms,body){
+ if(!terms.length)return true
+ const text=norm([p.title,title,fields.includeAbstract?p.abstract:''].join(' '))
+ return terms.every(term=>text.includes(term)||(fields.includePdf&&body.includes(term)))
 }
 export function years(rows,oldest){
  const map=new Map()

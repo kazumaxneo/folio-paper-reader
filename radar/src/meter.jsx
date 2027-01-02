@@ -4,7 +4,6 @@ import React, {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   ChevronLeft,
@@ -28,41 +27,11 @@ function quiet() {
 }
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
 
-// All open apps share one setting. Never store the plotted data or text.
-const setting = "research-desk-light";
-let level;
-const listeners = new Set();
-function getLevel() {
-  if (level == null) {
-    level = 75;
-    try {
-      const saved = localStorage.getItem(setting);
-      if (saved !== null && Number.isFinite(+saved))
-        level = clamp(Math.round(+saved), 0, 100);
-    } catch {}
-  }
-  return level;
-}
-function subscribe(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-function persist() {
-  try {
-    localStorage.setItem(setting, String(level));
-  } catch {}
-}
-function adjust(n) {
-  const prev = level;
-  level = clamp(Math.round(n), 0, 100);
-  document.documentElement.style.setProperty("--glow", level / 100);
-  if (!prev && level) window.dispatchEvent(new Event("desk-light"));
-  listeners.forEach((f) => f());
-}
 const trail = "M 89.49 270.51 A128 128 0 1 1 270.51 270.51";
 const marks = Array.from({ length: 51 }, (_, i) => i);
-function Dial({ large }) {
-  const value = useSyncExternalStore(subscribe, getLevel);
+export function Dial({large,dial}){
+  const {value,label,change,unit='点',hint}=dial
+  const adjust=n=>change?.(clamp(Math.round(n),0,100))
   const id = useId(),
     disc = useRef(),
     handle = useRef(),
@@ -113,7 +82,6 @@ function Dial({ large }) {
         el.setAttribute("stroke", i * 2 <= n && n > 0 ? "#287ad6" : "#cbc9d3"),
       );
     }
-    document.documentElement.style.setProperty("--glow", value / 100);
     turn(performance.now());
     return () => cancelAnimationFrame(frame);
   }, [value]);
@@ -123,29 +91,29 @@ function Dial({ large }) {
       y = e.clientY - b.y - b.height / 2;
     if (Math.hypot(x, y) < b.width * 0.19) return;
     let a = (Math.atan2(x, -y) * 180) / Math.PI;
-    if (Math.abs(a) > 170) a = getLevel() > 50 ? 135 : -135;
+    if (Math.abs(a) > 170) a = value > 50 ? 135 : -135;
     adjust((a + 135) / 2.7);
   }
   function end(e) {
     if (state.current.grip === e.pointerId) {
       state.current.grip = null;
-      persist();
+
     }
   }
   return (
     <div
       className="light-dial"
       ref={disc}
-      role="slider"
-      tabIndex={0}
-      aria-label="操作バーの光量"
+      role={change?"slider":"meter"}
+      tabIndex={change?0:undefined}
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
-      aria-valuetext={value + "%"}
-      title="操作バーの光量をドラッグまたは矢印キーで調整"
+      aria-valuetext={value + unit}
+      title={hint||label}
       onPointerDown={(e) => {
-        if (!e.isPrimary || e.button !== 0) return;
+        if (!change || !e.isPrimary || e.button !== 0) return;
         state.current.grip = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         move(e);
@@ -170,7 +138,7 @@ function Dial({ large }) {
         if (n !== undefined) {
           e.preventDefault();
           adjust(n);
-          persist();
+
         }
       }}
     >
@@ -207,9 +175,9 @@ function Dial({ large }) {
       <div className="dial-value" aria-hidden="true">
         <span>
           <b ref={number} />
-          <sup>%</sup>
+          <sup>{unit}</sup>
         </span>
-        光量
+        {label}
       </div>
       <div className="dial-glint" ref={handle} aria-hidden="true" />
     </div>
@@ -471,7 +439,7 @@ function Shapes({ series, mode, active }) {
     </svg>
   );
 }
-function Scope({ series, mode, select, large, open, index, onIndex }) {
+function Scope({ dial, series, mode, select, large, open, index, onIndex }) {
   const { items, unit, title } = series,
     [hover, setHover] = useState(null);
   const mark = large ? onIndex : setHover;
@@ -495,7 +463,7 @@ function Scope({ series, mode, select, large, open, index, onIndex }) {
     : "";
   return (
     <div className="meter-body">
-      <Dial large={large} />
+      <Dial large={large} dial={dial}/>
       <div className="meter-plots">
         <div className="plot-glass">
           <div className="plot-label">
@@ -505,7 +473,7 @@ function Scope({ series, mode, select, large, open, index, onIndex }) {
                 type="button"
                 onClick={(e) => open(0, e.currentTarget)}
                 aria-label={title + "を拡大"}
-                title="グラフと光量ダイヤルを拡大"
+                title="グラフとダイヤルを拡大"
               >
                 <Maximize2 size={15} />
               </button>
@@ -632,7 +600,7 @@ function Readout({ series, index, move }) {
     </div>
   );
 }
-function Detail({ series, mode, select, close, initial, origin }) {
+function Detail({ dial, series, mode, select, close, initial, origin }) {
   const [cursor, set] = useState(initial);
   const count = series.items.length;
   const index = count ? clamp(cursor, 0, count - 1) : null;
@@ -670,7 +638,7 @@ function Detail({ series, mode, select, close, initial, origin }) {
             <X size={20} />
           </button>
         </div>
-        <Scope
+        <Scope dial={dial}
           series={series}
           mode={mode}
           select={select}
@@ -704,26 +672,26 @@ function Detail({ series, mode, select, close, initial, origin }) {
           </details>
         )}
         <small>
-          円形ダイヤルを回すと全アプリの操作バーの光量が変わります。
+          {dial.hint}
         </small>
       </div>
     </dialog>,
     document.body,
   );
 }
-export function Meter({ series }) {
+export function Meter({ dial, series }) {
   const [mode, select] = useState(0),
     [open, show] = useState(null);
   return (
-    <section className="result-meter" aria-label="光量と集計">
-      <Scope
+    <section className="result-meter" aria-label="検索と集計">
+      <Scope dial={dial}
         series={series}
         mode={mode}
         select={select}
         open={(i, origin) => show({ i, origin })}
       />
       {open !== null && (
-        <Detail
+        <Detail dial={dial}
           initial={open.i}
           origin={open.origin}
           series={series}

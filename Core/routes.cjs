@@ -30,6 +30,10 @@ function start(){
 exports.busy=()=>collecting||pending.size>0
 exports.stop=()=>child?.stdin.end()
 exports.handle=async(req,res,end,json,origin)=>{
+ if(req.method==='GET'&&['/radar/pdf.min.mjs','/radar/pdf.worker.min.mjs'].includes(req.url)){
+  res.setHeader('Content-Type','text/javascript;charset=utf-8')
+  return fs.readFile(path.join(__dirname,'dist',path.basename(req.url)),(err,b)=>end(err?404:200,b))
+ }
  if(req.method==='GET'&&files.has(req.url)){
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Content-Security-Policy',"default-src 'none';script-src 'self';connect-src 'self' data: blob:;style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;font-src 'self' data:;frame-src 'self';frame-ancestors 'none';object-src 'none';base-uri 'none';form-action 'none'")
@@ -37,12 +41,34 @@ exports.handle=async(req,res,end,json,origin)=>{
   return fs.readFile(path.join(__dirname,'dist',req.url==='/paper'?'index.html':req.url.slice(1)),(err,b)=>end(err?404:200,b))
  }
  if(req.url==='/ping')return end(204)
- if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-desk']!=='1'||req.headers['content-type']!=='application/json'||req.socket.remoteAddress!=='127.0.0.1')return end(403)
+ if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-desk']!=='1'||req.headers['content-type']!==(req.url==='/radar/import-pdf'?'application/octet-stream':'application/json')||req.socket.remoteAddress!=='127.0.0.1')return end(403)
  const name=req.url.slice(7)
- if(!['papers','related','ask','illustration','open-word','pmc','pdf'].includes(name))return end(404)
+ if(!['stop-inference','import-pdf','papers','related','ask','illustration','open-word','pmc','pdf'].includes(name))return end(404)
  res.setHeader('Content-Type','application/json;charset=utf-8')
+ if(name==='stop-inference'){exports.stopInference();return json(200,{ok:true})}
  if(pending.size>=24)return json(429,{error:'実行中の処理の完了をお待ちください。'})
  try{
+  if(name==='import-pdf'){
+   const dir=path.join(process.env.FOLIO_RADAR_HOME||path.join(root,'FolioRadar'),'PDF')
+   const token=require('node:crypto').randomBytes(16).toString('hex')
+   const tmp=path.join(dir,token+'.upload')
+   const meta=JSON.parse(decodeURIComponent(req.headers['x-paper']))
+   await fs.promises.mkdir(dir,{recursive:true})
+   try{
+    const stream=await fs.promises.open(tmp,'wx')
+    try{
+     let size=0
+     for await(const chunk of req){
+      if((size+=chunk.length)>64*1024*1024)throw Error('size')
+      await stream.writeFile(chunk)
+     }
+    }finally{await stream.close()}
+    const proc=start(),id=++serial
+    pending.set(id,(status,value)=>{fs.promises.unlink(tmp).catch(()=>{});json(status,value)})
+    proc.stdin.write(JSON.stringify([id,'papers',{op:'importPdf',token,meta}])+'\n')
+    return
+   }catch(e){await fs.promises.unlink(tmp).catch(()=>{});throw e}
+  }
   let body='';req.setEncoding('utf8')
   for await(const s of req){body+=s;if(body.length>1000000)return end(413)}
   const data=JSON.parse(body)

@@ -48,15 +48,15 @@ export function ReferenceShelf({lists,active,jump,display,dragging,change,contex
    }
   }
  }
- return <section className="ref-shelf" aria-label="原稿別の参考文献">
+ return <section className="ref-shelf" aria-label="論文の参考文献リストを作成">
   <div className="row between">
-   <h4>原稿別の参考文献</h4>
+   <h4>論文の参考文献リストを作成</h4>
    <button className="icon" title="参考文献リストを作成" aria-label="参考文献リストを作成" onClick={()=>create()} {...drop()}><Plus size={17}/></button>
   </div>
   {lists.length?<div className="ref-lists scroll" ref={area}>
    <Lens target=".ref-item.current"/>
    {[...new Set(lists.map(m=>m.year||''))].sort().reverse().map(y=><details key={y} open>
-    <summary>{y?y+'年':'年度未設定'}</summary>
+    <summary hidden={!y&&!lists.some(m=>m.year)}>{y?y+'年':'年度未設定'}</summary>
     {lists.filter(m=>(m.year||'')===y).map(m=><div key={m.id} onContextMenu={e=>context(e,m,'manuscript')} className={'ref-item'+(active===m.id?' current':'')} {...drop(m)}>
     <button className="ref-open" onDoubleClick={()=>display({type:'reference',item:m,ids:[]})}
      onKeyDown={e=>{if(['Delete','Backspace'].includes(e.key)){e.preventDefault();display({type:'reference',item:m,ids:[],remove:true})}}} title={m.name+' に論文をドロップして追加'} aria-current={active===m.id?'true':undefined} onClick={()=>jump('manuscript',m.id)}>
@@ -74,12 +74,12 @@ export function ReferenceShelf({lists,active,jump,display,dragging,change,contex
 
 function nextName(lists){
  let n=1
- while(lists.some(m=>m.name==='論文 '+n))n++
- return '論文 '+n
+ while(lists.some(m=>m.name.replaceAll(' ','')==='論文'+n))n++
+ return '論文'+n
 }
 export function ReferenceDialog({panel,lists,change,close,deleted}){
  const {item,ids,pick}=panel
- const [year,setYear]=useState(item?item.year||'':String(new Date().getFullYear()))
+ const [year,setYear]=useState(item?.year||'')
  const [name,input]=useState(()=>item?.name||nextName(lists))
  const [busy,working]=useState(false),[warning,warn]=useState(''),[confirm,ask]=useState(!!panel.remove)
  const title=item?'リストを編集':pick&&lists.length?'参考文献に追加':'参考文献リストを作成'

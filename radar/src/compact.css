@@ -202,3 +202,37 @@
 .text-panel details{max-height:140px;overflow:auto}
 .text-panel .primary{justify-content:center;font-size:13px}
 .text-panel iframe[hidden]{display:none}
+.shell.paper .ref-shelf>.row h4{padding:0;font-size:12px;line-height:1.5;letter-spacing:0;color:#285058}
+.shell.paper .ref-lists summary[hidden]{display:none}
+.shell.paper .ref-lists{max-height:clamp(114px,28vh,310px)}
+.pdf-drop-status{position:fixed;z-index:9999;inset:14px;display:grid;place-items:center;pointer-events:none;border:2px dashed #357b88;border-radius:22px;background:#e6f8f5c9;backdrop-filter:blur(3px)}
+.pdf-drop-status strong{padding:22px 32px;background:white;border-radius:18px;box-shadow:0 8px 36px #25427322;font-size:18px;color:#154858}
+.shell.paper header .stop-compute{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 16px;height:36px;border:1px solid #e3babe;color:#a32f43;background:#fff6f6;border-radius:18px;font-weight:600;font-size:13px;white-space:nowrap;box-shadow:0 2px 8px #5623330b}
+.shell.paper header .stop-compute:disabled{color:#677387;border-color:#dce1ed;background:#f9faff;opacity:1;cursor:default}
+.shell.paper header .stop-compute:enabled:hover{background:#ffe5e9}
+.shell.paper .feed .lib-sync{width:36px;height:36px;border:1px solid #e3e6ef;border-radius:50%;background:white;color:#434e73;box-shadow:0 2px 6px #26355712}
+.shell.paper .feed .lib-sync:hover{color:#4036c4;background:#f0efff}
+.shell.paper .feed .lib-sync:disabled svg{animation:library-update 1.2s linear infinite}
+@keyframes library-update{to{transform:rotate(360deg)}}
+.shell.paper .reading .paper-launch{display:grid;grid-template-columns:1.24fr 1fr 1.06fr;gap:5px;margin:10px var(--pane-inset)}
+.shell.paper .reading .paper-launch>button{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-width:0;min-height:36px;padding:5px 1px;white-space:nowrap;font-size:12px;letter-spacing:0}
+.shell.paper .reading .paper-launch small{grid-column:1/-1}
+.shell.paper .reading .paper-launch .lib-ai{color:#5143b6}
+@container (max-width:310px){.shell.paper .reading .paper-launch>button svg{display:none}}
+@container (max-width:260px){.shell.paper .reading .paper-launch>button{font-size:11px}}
+
+.shell.paper .reading .library-import{margin:10px var(--pane-inset)}
+.shell.paper .reading .library-import button{display:flex;align-items:center;justify-content:center;width:100%;min-height:36px;gap:7px;font-size:13px;color:#364678}
+
+.dial-info{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;line-height:1.5;color:#414f78;margin:4px 6px}
+.dial-info button{font-size:11px;padding:2px 6px;border:1px solid #d0d9ea;border-radius:8px;background:#ffffffab;white-space:nowrap}
+.goal-dial{width:38%;max-width:120px;flex:none}
+.light-dial[role=meter]{cursor:default;transform:none;touch-action:auto}
+.light-dial[role=meter] .dial-glint{display:none}
+.light-dial:focus-visible{outline:2px solid #514bd5;outline-offset:2px}
+.edge-dial .light-dial{width:41px;height:41px}
+.edge-dial .dial-value{font-size:0;gap:0}
+.edge-dial .dial-value span{font-size:12px}
+.edge-dial .dial-value sup{display:none}
+.exploration input[type=range]{width:100%;accent-color:#554bd5}
+.exploration small{color:#526083;font-size:12px;font-weight:400}

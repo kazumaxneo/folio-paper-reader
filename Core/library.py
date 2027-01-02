@@ -5,7 +5,15 @@ import papers, genres
 
 def defaults(d):
     d.setdefault('collections', [])
-    d.setdefault('manuscripts', [])
+    lists=d.setdefault('manuscripts', [])
+    if not d.get('starterLists'):
+        names={m['name'].replace(' ', '') for m in lists}
+        for n in range(1,4):
+            name=f'論文{n}'
+            if name not in names:
+                lists.append(dict(id=uuid.uuid5(uuid.NAMESPACE_URL,'folio:starter:'+str(n)).hex,
+                                  name=name,ids=[],year=''))
+        d['starterLists']=True
     d.setdefault('readingLog', {})
     d.setdefault('goal', 10)
     d.setdefault('pdfs', {})
@@ -32,7 +40,9 @@ def settings(d, v):
     filters=genres.settings(d,v)
     if filters and filters['source']=='genre': topic=''
     required=v.get('pdfOnly',v.get('pdf',True)) is not False
-    d['discovery'] = dict(topic=topic, period=v['period'], limit=n, every=int(v['every']),
+    breadth=int(v.get('breadth',50))
+    if not 0<=breadth<=100: raise ValueError('探索範囲は0〜100で指定してください。')
+    d['discovery'] = dict(breadth=breadth, topic=topic, period=v['period'], limit=n, every=int(v['every']),
                           oa=bool(v['oa']), pdfOnly=required, pdf=required or bool(v.get('pdf',True)),
                           ai=bool(v['ai']) or v['rank']=='ai' or filters.get('method')=='ai', rank=v['rank'],**filters)
 
@@ -112,3 +122,34 @@ def edit(d, body):
     else: raise ValueError('操作が不明です。')
     papers.store(d)
     return d
+
+def import_pdf(body):
+    import re, time, pdf_cache
+    token=body.get('token','')
+    if not re.fullmatch('[0-9a-f]{32}',token):
+        raise ValueError('ファイルが見つかりません。')
+    path=pdf_cache.CACHE/(token+'.upload')
+    if path.stat().st_size>pdf_cache.MAX_BYTES:
+        raise ValueError('64 MB以下のPDFを選んでください。')
+    data=path.read_bytes()
+    if not pdf_cache.valid(data):
+        raise ValueError('PDFの形式を確認してください。')
+    meta=body['meta']
+    title=papers.clean(str(meta.get('title','')))[:500] or 'PDF'
+    authors=papers.clean(str(meta.get('authors','')))[:500]
+    record=pdf_cache.save(data)
+    with papers.LOCK:
+        d=papers.load()
+        same={k for k,v in d['pdfs'].items() if v.get('sha')==record['sha']}
+        uid='local-'+record['sha']
+        paper=next((p for p in d['papers'] if p['uid'] in same or p['uid']==uid),None)
+        existing=paper is not None
+        if not existing:
+            paper=dict(uid=uid,title=title,authors=authors,abstract='',date='',pubYear='',
+                       journal='',doi='',pmid='',pmcid='',url='',volume='',issue='',pages='',
+                       openPDF=[],oa=False,tool=False,topics=[])
+            d['papers'].insert(0,paper)
+        paper['importedAt']=time.time_ns()//1000000
+        d['pdfs'][paper['uid']]=record
+        papers.store(d)
+        return dict(d,imported=dict(uid=paper['uid'],existing=existing))

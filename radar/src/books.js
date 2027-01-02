@@ -55,7 +55,8 @@ export async function hash(file){
  if(!file.size||file.size>128*1024*1024||!(await file.slice(0,1024).text()).includes('%PDF-'))throw Error('128 MB以下のPDFを選んでください。')
  return 'pdf-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')
 }
-export async function getPDF(p,signal){
+export async function getLocalPDF(p,signal){
+ signal.throwIfAborted()
  const file=data=>new File([data],p.title.replace(/[\\/:*?"<>|]/g,' ').slice(0,115)+'.pdf',{type:'application/pdf'})
  const id=bookId(p)
  if(id){
@@ -69,6 +70,11 @@ export async function getPDF(p,signal){
   }
  }
  signal.throwIfAborted()
+}
+export async function getPDF(p,signal){
+ const local=await getLocalPDF(p,signal)
+ if(local)return local
+ const file=data=>new File([data],p.title.replace(/[\\/:*?"<>|]/g,' ').slice(0,115)+'.pdf',{type:'application/pdf'})
  const urls=[]
  if(p.pmcid||p.pmid){
    const lookup=await fetch('/radar/pmc',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:JSON.stringify({pmid:p.pmid,pmcid:p.pmcid}),signal})

@@ -9,9 +9,8 @@ import {useReaders} from './readers'
 import {bookId,indexBooks,hash,getPDF,saved} from './books'
 
 export const views=[
- ['all','すべての論文',Library],['digest','AI新着',Sparkles],['unread','未読',Inbox],
- ['saved','保存済み',Bookmark],['read','今月の読了',CheckCheck],['pdf','PDFあり',FileText],
- ['results','訳文・図解あり',Languages],['tool','ブログ候補',NotebookPen]
+ ['all','すべての論文',Library],['pdf','PDFあり',FileText],['digest','AI新着',Sparkles],
+ ['unread','未読',Inbox],['read','読書済み',CheckCheck]
 ]
 export const tones=['#6359d7','#148998','#338568','#c47e2c','#bf5371','#487aba','#8458a6']
 export function dayKey(date=new Date()){
@@ -150,9 +149,9 @@ export function Folders({d,ids,change,close,jump,item}){
 }
 const rangeLabels={month:'今月',7:'過去7日',30:'過去30日',90:'過去90日',365:'過去365日'}
 export const describe=c=>c?(c.genreIds?.length?('ジャンル別 · '+(c.method==='ai'?'AI判定 '+c.threshold+'点以上':'キーワード')):c.topic||'全テーマ')+' · '+rangeLabels[c.period]+' · '+(c.rank==='ai'?'AI関連度順':'新着順')+' '+(c.genreIds?.length?'各':'')+c.limit+'件まで':''
-export function Discovery({d,shelf,close,jump,genreId}){
+export function Discovery({d,shelf,close,jump,genreId,breadth,savedBreadth}){
  const defaults={pdfOnly:true,pdf:true,method:'keyword',source:'genre',threshold:60,required:'',avoid:'',genreIds:[]}
- const [v,set]=useState(()=>({...defaults,...d.discovery,...(genreId?{genreIds:[genreId]}:{})}))
+ const [v,set]=useState(()=>({...defaults,...d.discovery,breadth,...(genreId?{genreIds:[genreId]}:{})}))
  const [byGenre,choose]=useState(!!v.genreIds.length)
  const [editing,edit]=useState(''),[busy,lock]=useState(false)
  const setKey=(k,value)=>set(o=>({...o,[k]:value}))
@@ -166,6 +165,7 @@ export function Discovery({d,shelf,close,jump,genreId}){
   const value={...v,genreIds:byGenre?v.genreIds:[],topic:useTopic?v.topic:'',threshold:aiFilter?v.threshold:60}
   const x=await shelf.change('preferences',{value})
   if(x){
+   savedBreadth(null)
    if(run){jump();await shelf.start()}
    else notice('新着の取得条件を保存しました。')
    close()
@@ -180,6 +180,10 @@ export function Discovery({d,shelf,close,jump,genreId}){
  </Modal>
  return <Modal title="AI新着の条件" close={close}>
  <div className="stack discovery">
+  <label className="exploration">探索範囲　{v.breadth}%　{v.breadth<25?'タイトル限定':v.breadth<=65?'標準':'広く探索'}
+   <input aria-label="探索範囲" type="range" min="0" max="100" value={v.breadth} onChange={e=>setKey('breadth',Number(e.target.value))}/>
+   <small>候補を調べる数を調整します。25%未満はタイトルに限定します。取得上限は変わりません。</small>
+  </label>
   <div className="genre-switch"><button aria-pressed={!byGenre} onClick={()=>choose(false)}>ウォッチテーマ</button><button aria-pressed={byGenre} onClick={()=>choose(true)}>ジャンルで取得</button></div>
   {byGenre?<div className="subject-box stack">
    <SubjectPicker genres={d.genres} ids={v.genreIds} change={ids=>setKey('genreIds',ids)} edit={edit}/>

@@ -3,9 +3,9 @@ import {Languages,Square,RotateCw} from 'lucide-react'
 import {getPDF,hash,key,saved} from './books'
 import {useReaders} from './readers'
 
-export function TranslatePanel({papers,current,revision,modelsDialog}){
+export function TranslatePanel({papers,current,revision,modelsDialog,controller,onRunning}){
  const {refresh}=useReaders()
- const controller=useRef(null),frame=useRef(null)
+ const frame=useRef(null)
  const [models,setModels]=useState(null),[model,select]=useState('')
  const [running,setRunning]=useState(false),[status,show]=useState(''),[problems,warn]=useState([])
  const [reload,retry]=useState(0)
@@ -45,7 +45,7 @@ export function TranslatePanel({papers,current,revision,modelsDialog}){
   if(model==='codex'&&!confirm(list.length+'本を選択順に日本語へ翻訳します。本文をCodexに送信し、ChatGPTの契約枠を使います。図の生成は行いません。開始しますか？'))return
   const ctrl=new AbortController(),signal=ctrl.signal
   controller.current=ctrl
-  toggle(true);setRunning(true);warn([]);show('準備中')
+  toggle(true);setRunning(true);onRunning(true);warn([]);show('準備中')
   const errors=[],seen=new Set()
   let done=0,duplicates=0
   try{
@@ -76,7 +76,7 @@ export function TranslatePanel({papers,current,revision,modelsDialog}){
     show('翻訳完了 '+done+' / '+list.length+' 本'+(duplicates?' · 重複 '+duplicates+' 本':'')+(errors.length?' · 要確認 '+errors.length+' 本':''))
    })
   }catch(e){show(signal.aborted?'停止しました。保存した訳文から再開できます。':e.message)}
-  finally{controller.current=null;setRunning(false)}
+  finally{controller.current=null;setRunning(false);onRunning(false)}
  }
  return <section className="text-panel" aria-label="全文翻訳">
   <button className="text-head" aria-expanded={visible} disabled={running||!!papers.length} onClick={()=>{setModels(null);toggle(!expanded)}}>

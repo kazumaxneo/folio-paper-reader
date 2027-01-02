@@ -1,7 +1,7 @@
 import {FolioHome} from "./readers";
 import { WorkArea } from "./studio";
 import { useActivity } from "./activity";
-import { LiquidDeck, MotionButton } from "./liquid";
+import { LiquidDeck } from "./liquid";
 import React, { useEffect, useState, useRef } from "react";
 import Papa from "papaparse";
 import {
@@ -14,7 +14,6 @@ import {
   Network,
   ChartScatter,
   ChevronDown,
-  CircleHelp,
   ArrowUpRight,
   X,
   Check,
@@ -24,7 +23,6 @@ import {
   Sparkles,
   Copy,
   Download,
-  HardDrive,
   Undo2,
   Redo2,
   ChevronLeft,
@@ -247,9 +245,8 @@ export function Menu({ button, children, align = "right", style = "btn" }) {
     </div>
   );
 }
-export function Shell({ children, actions, help }) {
-  const [show, set] = useState(false),
-    [note, tell] = useState(null);
+export function Shell({ children, actions }) {
+  const [note, tell] = useState(null);
   const app = useApp();
   const [name, Icon, label, color] = apps[app];
   useEffect(() => {
@@ -272,87 +269,9 @@ export function Shell({ children, actions, help }) {
       <header>
         <strong className="radar-brand"><Icon size={24}/>{name}</strong><FolioHome/>
         <span className="grow" />
-        <span
-          className="local"
-          title={
-            trial
-              ? "中継サービス経由で自宅PCへ送信します"
-              : "Qwen3-4B · 必要なときにこのPC上で起動します"
-          }
-        >
-          <i />
-          {trial ? "試用版 · 公開データ限定" : "ローカルAI"}
-        </span>
-        <button
-          className="jump-ai"
-          type="button"
-          title="AIの操作パネルへ"
-          onClick={() => {
-            const tab = document
-              .getElementById("view-" + app)
-              .querySelector('.liquid-track [aria-checked="true"]');
-            if (!tab) {
-              notice("分析する対象を選んでください。");
-              return;
-            }
-            tab.closest(".liquid-deck").scrollIntoView({
-              block: "center",
-              behavior:
-                document.documentElement.dataset.motion === "off" ||
-                matchMedia("(prefers-reduced-motion: reduce)").matches
-                  ? "instant"
-                  : "smooth",
-            });
-            tab.focus({ preventScroll: true });
-          }}
-        >
-          <Sparkles size={15} />
-          AI
-        </button>
-        <MotionButton />
-        <button className="icon" title="使い方" onClick={() => set(true)}>
-          <CircleHelp size={19} />
-        </button>
         <div className="row actions">{actions}</div>
       </header>
       <WorkArea>{children}</WorkArea>
-      {show && (
-        <Modal title={name + " の使い方"} close={() => set(false)}>
-          <div className="manual">
-            {help}
-            <h3>AIで分析する</h3>
-            <p>
-              右下の操作バーで分析の種類を選び、右端の↑を押します。狭い画面では操作バーが上部に移ります。選択には左右のキーやドラッグも使えます。
-              {!["paper", "review"].includes(app) &&
-                "バーに質問を入力すると、↑またはEnterでその質問を送信します。改行はShift＋Enterです。"}
-              ＋で追加操作を開きます。Folioから文献一覧に戻っても読書画面は残ります。再読み込みや終了の前に必要なデータを保存してください。
-            </p>
-            <h3>グラフと光量</h3>
-            <p>
-              紫のグラフの右上の矢印で拡大し、「数値一覧」で集計値を確認できます。下のボタンで棒・折れ線・ドット・面を切り替えます。円形のダイヤルで操作バーの光の強さを調整できます。上部の一時停止ボタンは、実行中の処理を続けたまま動きだけを止めます。
-            </p>
-            <h3>結果を図解</h3>
-            <p>
-              集計と詳細を切り替えて見出し、配色、挿絵を選びます。標準の図解はAPIキー不要です。データ部分はアプリで描画します。挿絵は参考イメージです。図解を閉じる前にPNGまたはSVGで保存してください。
-            </p>
-            <h3>
-              <HardDrive />{" "}
-              {trial
-                ? "中継サービス経由で自宅PCに送信 · 公開データ限定"
-                : "このPCで処理"}
-            </h3>
-            <p>
-              AIにはFolioのモデル設定で追加した Qwen3-4B
-              を使います。初回は起動に少し時間がかかります。AIは誤ることがあるため、出典や元データと照合してください。
-              {trial
-                ? "試用版では有料画像生成は無効です。文献検索時はEurope PMCへ検索語と期間を送ります。"
-                : app === "paper"
-                  ? "検索語と期間を Europe PMC に送ります。図解の有料画像生成を選ぶと入力した指示文をOpenAIへ送ります。"
-                  : "通常は外部AIに送信しません。図解の有料画像生成を選んだ場合だけ入力した指示文をOpenAIへ送ります。再読み込みの前に必要な結果を保存してください。"}
-            </p>
-          </div>
-        </Modal>
-      )}
       {note && (
         <div
           className={"toast " + (note.bad ? "bad" : "")}

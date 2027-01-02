@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef} from 'react'
 import {CalendarDays,ChevronRight,Library,FolderPlus,CheckCheck,ArrowDownToLine,Settings2,X,Languages,BookOpen,FileCheck,ChartNoAxesColumn} from 'lucide-react'
 import {Lens} from './lens'
-import {Meter} from './meter'
+import {Meter,Dial} from './meter'
 import {publications} from './meter-data.mjs'
 import {Modal,notice,fail} from './ui'
 import {dayKey,readIn} from './library'
@@ -13,8 +13,8 @@ function Ring({n,total,label,onClick,caption}){
   <span>{label}</span><strong>{n}<small> 本</small></strong><small>{caption}</small>
  </button>
 }
-export function Metrics({shelf,d,rows,all,manual,themes,genres,jump}){
- const [tab,pick]=useState(localStorage.getItem('radar:metric')||'読了')
+export function Metrics({dial,shelf,d,rows,all,manual,themes,genres,jump}){
+ const [tab,pick]=useState(dial.change?'掲載数':'読了')
  const [goal,edit]=useState(null)
  const months=Array.from({length:6},(_,i)=>{
   const a=new Date(),key=dayKey(new Date(a.getFullYear(),a.getMonth()+i-5,1)).slice(0,7)
@@ -25,24 +25,25 @@ export function Metrics({shelf,d,rows,all,manual,themes,genres,jump}){
  const unique=new Set(cats.flatMap(c=>[...c.members])).size
  const largest=Math.max(1,...cats.map(c=>c.members.size))
  return <div className="lib-metrics">
- <div className="lib-segments" aria-label="統計の種類"><Lens target="button[aria-pressed=true]"/>{['読了','ジャンル','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>{pick(x);localStorage.setItem('radar:metric',x)}}>{x}</button>)}</div>
+ <div className="lib-segments" aria-label="統計の種類"><Lens target="button[aria-pressed=true]"/>{['読了','ジャンル','カテゴリー','テーマ','掲載数'].map(x=><button key={x} aria-pressed={x===tab} onClick={()=>pick(x)}>{x}</button>)}</div>
  {tab==='読了'?<div className="lib-graph">
-  <Ring n={shelf.readIds.size} total={d.goal} label="今月の読了" caption={'目標 '+d.goal+' 本'} onClick={()=>jump('read')}/>
+  {!dial.change?<div className="goal-dial"><Dial dial={dial}/></div>:<Ring n={shelf.readIds.size} total={d.goal} label="今月の読了" caption={'目標 '+d.goal+' 本'} onClick={()=>jump('read',shelf.month)}/>}
   <div className="lib-stats">
    <div className="row between"><b>月別の読了数</b><button onClick={()=>edit(d.goal)} title="月の読了目標を設定"><Settings2 size={15}/></button></div>
    <div className="lib-months">{months.map(({key,n})=><button key={key} title={key+'　'+n+'本'} onClick={()=>jump('read',key)}>
     <span>{n}</span><i style={{height:n?Math.max(5,32*n/max):2,opacity:n?1:.28}}/><small>{Number(key.slice(5))}月</small></button>)}</div>
   </div>
- </div>:tab==='掲載数'?<Meter series={publications(rows)}/>:<div className="lib-graph">
+ </div>:tab==='掲載数'?<Meter dial={dial} series={publications(rows)}/>:<div className="lib-graph">
   <Ring n={unique} total={all.length} label="分類済み" caption={'全 '+all.length+' 本'} onClick={()=>jump('all')}/>
   <div className="lib-cats scroll">{cats.map(c=><button key={c.id} onClick={()=>tab==='ジャンル'?jump('genre',c.id):tab==='カテゴリー'?jump('folder',c.id):jump('theme',c.name)}>
    <span className="cut">{c.name}</span><b>{c.members.size}</b>
    <i style={{background:c.color,width:(100*c.members.size/largest)+'%'}}/>
   </button>)}
-  {!cats.length&&<small>左の「カテゴリー」から追加できます。</small>}</div>
+  {!cats.length&&<small>「分類」から追加できます。</small>}</div>
  </div>}
+ {(tab==='掲載数'||(!dial.change&&tab==='読了')||dial.value!==dial.reset&&dial.change)&&<div className="dial-info"><span>{dial.caption}</span>{dial.change&&dial.value!==dial.reset&&<button onClick={()=>dial.change(dial.reset)}>戻す</button>}</div>}
  {goal!==null&&<Modal title="月の読了目標" close={()=>edit(null)}><div className="stack">
-  <p>「読了にする」を押した月に1本として数えます。同じ文献を翌月に読み返すと、その月にも記録できます。</p>
+  <p>「読書済みにする」を押した月に1本として数えます。同じ文献を翌月に読み返すと、その月にも記録できます。</p>
   <label className="row">毎月<input type="number" min="1" max="999" value={goal} onChange={e=>edit(Number(e.target.value))}/> 本</label>
   <button className="primary" disabled={!(Number.isInteger(goal)&&goal>=1&&goal<=999)} onClick={async()=>{if(await shelf.change('goal',{value:goal}))edit(null)}}>目標を保存</button>
  </div></Modal>}
@@ -90,7 +91,7 @@ export function BatchBar({papers,clear,organize,reference,genre,shelf}){
    <button className="btn" onClick={reference}><BookOpen size={15}/>参考文献に追加</button>
    <button className="btn" onClick={genre}><Library size={15}/>ジャンル</button>
    <button className="btn" onClick={organize}><FolderPlus size={15}/>分類</button>
-   <button className="btn" onClick={()=>shelf.mark(papers.filter(p=>!shelf.readIds.has(p.uid)).map(p=>p.uid),true)} disabled={papers.every(p=>shelf.readIds.has(p.uid))}><CheckCheck size={15}/>読了</button>
+   <button className="btn" onClick={()=>shelf.mark(papers.filter(p=>!shelf.readIds.has(p.uid)).map(p=>p.uid),true)} disabled={papers.every(p=>shelf.readIds.has(p.uid))}><CheckCheck size={15}/>読書済みにする</button>
    <button className="primary" onClick={begin}><Languages size={16}/>バッチ設定へ</button>
   </div>}
   {job?.running?<div role="status" className="row"><span>{job.label}　{job.done}/{job.total}</span><progress className="grow" value={job.done} max={job.total}/>{job.done<job.total&&<button onClick={()=>ctrl.current.abort()}>中止</button>}</div>:job&&<>

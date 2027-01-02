@@ -8,8 +8,8 @@ for(const g of Resource.IconGroupEntry.fromEntries(res.entries)){
  Resource.IconGroupEntry.replaceIconsForResource(res.entries,g.id,g.lang,ico.icons.map(i=>i.data))
 }
 for(const v of Resource.VersionInfo.fromEntries(res.entries)){
- v.setFileVersion(3,3,2,0,1033)
- v.setProductVersion(3,3,2,0,1033)
+ v.setFileVersion(3,3,3,0,1033)
+ v.setProductVersion(3,3,3,0,1033)
  for(const lang of v.getAllLanguagesForStringValues())v.setStringValues(lang,{FileDescription:'Folio',ProductName:'Folio',OriginalFilename:'Folio.exe',InternalName:'Folio',CompanyName:'Folio'})
  v.outputToResourceEntries(res.entries)
 }

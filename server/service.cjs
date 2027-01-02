@@ -9,7 +9,7 @@ const port = Number(process.env.FOLIO_PORT||8796)
 if(!Number.isInteger(port)||port<1024||port>65535)throw Error('FOLIO_PORT の値を確認してください。')
 const codex=require('./codex.cjs')
 const tutor=require('./tutor.cjs')
-const version='folio-public-3.3.2'
+const version='folio-public-3.3.3'
 const radar=require('../Core/routes.cjs')
 const host = '127.0.0.1'
 const origin = 'http://' + host + ':' + port
@@ -36,8 +36,11 @@ let idle
 const running=new Map()
 // The reader, title translations, library and map share one verified local
 // model. Give any active foreground inference time to finish before switching.
+const literatureJobs=new Set()
+radar.stopInference=()=>{for(const job of literatureJobs)job.abort()}
 radar.inference=async payload=>{
   const controller=new AbortController(),signal=controller.signal
+  literatureJobs.add(controller)
   const timer=setTimeout(()=>controller.abort(),175000)
   let release
   try{
@@ -45,6 +48,7 @@ radar.inference=async payload=>{
       signal.throwIfAborted()
       await new Promise(resolve=>setTimeout(resolve,180))
     }
+    signal.throwIfAborted()
     clearTimeout(idle)
     const wait=new Promise(resolve=>{release=resolve})
     running.set('literature',{controller,local:'pc',wait})
@@ -56,6 +60,7 @@ radar.inference=async payload=>{
     return text
   }finally{
     clearTimeout(timer)
+    literatureJobs.delete(controller)
     if(release){running.delete('literature');release();scheduleUnload()}
   }
 }

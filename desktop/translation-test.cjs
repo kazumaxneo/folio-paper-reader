@@ -56,19 +56,42 @@ async function run(){
  assert.equal((await style())[0],'16px')
  for(const name of ['Ocean','Lake'])await p.locator('.entry').filter({hasText:name}).locator('input[type=checkbox]').check()
  await p.screenshot({path:base+'/queue.png'})
- await p.getByText('2 本を順番に翻訳',{exact:true}).click()
- await p.locator('.text-panel [role=status]').filter({hasText:'翻訳完了 2 / 2'}).waitFor({timeout:14000})
+ // Top-level translation moved into Folio. Exercise the reader's text-only engine directly.
+ assert.equal(await p.locator('.text-panel,.title-tools').count(),0)
+ await p.getByLabel('キーワード検索').fill('seasonal')
+ assert.equal(await p.locator('.entry').count(),0)
+ await p.getByLabel('PDF全文も含める').check()
+ await p.locator('.field-filters small').filter({hasText:'PDF検索完了 3件'}).waitFor()
+ assert.equal(await p.locator('.entry').count(),3)
+ await p.locator('.field-filters button').click()
+ await p.evaluate(()=>{
+   const frame=document.createElement('iframe')
+   frame.id='text-test';frame.hidden=true;frame.src='/?v=2.22#library-text'
+   document.body.append(frame)
+ })
+ await p.waitForFunction(()=>document.querySelector('#text-test').contentWindow.libraryText)
+ const translate=names=>p.evaluate(async inputs=>{
+   const w=document.querySelector('#text-test').contentWindow
+   const ctl=window.testCancel=new AbortController()
+   for(const [name,sha] of inputs){
+     const r=await fetch('/radar/pdf',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:JSON.stringify({sha})})
+     const file=new w.File([await r.blob()],name+'.pdf',{type:'application/pdf'})
+     try{await w.libraryText.translate(file,'codex',ctl.signal,()=>{})}
+     catch(e){if(ctl.signal.aborted)return 'stopped';throw e}
+   }
+   return 'done'
+ },names.map(name=>[name,pdfs[name].sha]))
+ assert.equal(await translate(['Ocean','Lake']),'done')
  assert.deepEqual(calls,['Ocean','Lake'])
- await p.getByText('2 本を順番に翻訳',{exact:true}).click()
- await p.locator('.text-panel [role=status]').filter({hasText:'翻訳完了 2 / 2'}).waitFor()
+ assert.equal(await translate(['Ocean','Lake']),'done')
  assert.deepEqual(calls,['Ocean','Lake'])
  await p.locator('.entry').filter({hasText:'Coast'}).locator('input[type=checkbox]').check()
  hold=true
  const request=p.waitForRequest('**/translate')
- await p.getByText('3 本を順番に翻訳',{exact:true}).click()
+ const pending=translate(['Coast'])
  await request
- await p.locator('.text-panel').getByText('停止',{exact:true}).click()
- await p.locator('.text-panel [role=status]').filter({hasText:'停止しました'}).waitFor()
+ await p.evaluate(()=>window.testCancel.abort())
+ assert.equal(await pending,'stopped')
  assert.deepEqual(calls,['Ocean','Lake'])
  await app.close()
  await launch()
@@ -78,6 +101,6 @@ async function run(){
 }
 run().catch(async e=>{
  console.error(String(e).slice(0,550),base)
- if(p&&!p.isClosed()){console.log((await p.locator('.text-panel').innerText()).slice(0,450));await p.screenshot({path:base+'/fail.png'})}
+ if(p&&!p.isClosed()){await p.screenshot({path:base+'/fail.png'})}
  process.exitCode=1
 }).finally(async()=>{if(app)await app.close().catch(()=>{})})
